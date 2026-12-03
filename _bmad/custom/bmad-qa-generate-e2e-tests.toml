@@ -1,0 +1,15 @@
+# Team override for bmad-qa-generate-e2e-tests, per the tooling work order
+# (_bmad-output/planning-artifacts/research/tooling-setup-2026-12-03.md,
+# § 4.7). Arrays append to the shipped defaults.
+# Verify the merge with:
+#   uv run _bmad/scripts/resolve_customization.py --skill .claude/skills/bmad-qa-generate-e2e-tests --project-root . --key workflow
+
+[workflow]
+
+persistent_facts = [
+  """The root Vitest config (`vitest.config.ts`) runs in jsdom with `vitest.setup.ts` and excludes `tests/e2e/**`, `apps/finance/**`, `apps/tracker/**`, `apps/tournament/**` and `.claude/**`. Run it with `corepack pnpm test --run`, never without `--run`. Each of the three apps has its own `vitest.config.ts` and runs by filter (`corepack pnpm --filter <app> test`).""",
+  """Browser tests are Playwright specs named `*.pw.ts` under `tests/e2e/`, on the `@playwright/test` version the root `package.json` pins exactly, and they run only inside the Playwright container AGENTS.md names, never on this host. Rendered-output baselines follow `ops/rendered-output-harness.md`. jury's Playwright in `~/.cache/jury` is a separate tool and never enters the project.""",
+  """Use the `e2e-testing` and `ai-regression-testing` skills.""",
+  """Before creating a test folder, run `git check-ignore -v <folder>`, and pick another name if an ignore rule matches it.""",
+  """Fixtures and journeys use a fictional protagonist with made-up names and numbers, never a real record from any of the estate's databases.""",
+]

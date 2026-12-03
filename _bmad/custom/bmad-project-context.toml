@@ -1,0 +1,13 @@
+# Team override for bmad-project-context, per the tooling work order
+# (_bmad-output/planning-artifacts/research/tooling-setup-2026-12-03.md,
+# § 4.9): Graphify in activation, so the first run (planned after the first
+# story of the re-entry) starts from the graph. Arrays append to the shipped
+# defaults.
+# Verify the merge with:
+#   uv run _bmad/scripts/resolve_customization.py --skill .claude/skills/bmad-project-context --project-root . --key workflow
+
+[workflow]
+
+activation_steps_prepend = [
+  """Graphify: run `graphify update .` from the repository root. It is incremental and AST only (no LLM), and it also builds the graph from nothing. Report its one-line node and edge count. For the architecture, wiring and pitfall sections, query the graph first (`graphify query "<question>"`, `graphify path "A" "B"`, `graphify explain "X"`), then read only the files it names. If `graphify` is not on PATH, say so in one line and continue; it is an aid, not a gate.""",
+]
