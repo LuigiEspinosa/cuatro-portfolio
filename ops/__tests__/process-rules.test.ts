@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -72,5 +72,30 @@ describe('the process rules from retrospectives', () => {
     expect(persistentFacts('# """Open inferences\n')).toBe('');
     expect(persistentFacts('a\npersistent_facts = [\n  """f""",\n]\nb = """g"""')).toContain('"""f"""');
     expect(persistentFacts('a\npersistent_facts = [\n  """f""",\n]\nb = """g"""')).not.toContain('"""g"""');
+  });
+});
+
+/**
+ * The `{name}` placeholders BMAD 6.12 substitutes in a workflow override. Any other placeholder reaches
+ * the agent as literal text, as `{diff_output}` did in Build's review layers until the tooling work
+ * order of 2026-12-03 replaced it with `{diff_file}`.
+ */
+const BMAD_PLACEHOLDERS = ['{diff_file}', '{spec_file}'];
+
+/** The placeholders in an override's text that BMAD would leave as literal text. */
+const unsubstituted = (toml: string): string[] =>
+  (toml.match(/\{[a-z][a-z_-]*\}/g) ?? []).filter((p) => !BMAD_PLACEHOLDERS.includes(p));
+
+describe('the BMAD workflow overrides', () => {
+  it('name no placeholder that BMAD leaves as literal text', () => {
+    const overrides = readdirSync(join(ROOT, '_bmad/custom')).filter((f) => /^bmad-.+\.toml$/.test(f));
+    expect(overrides).toContain('bmad-build.toml');
+    const found = overrides.flatMap((f) => unsubstituted(read(`_bmad/custom/${f}`)).map((p) => `${f}: ${p}`));
+    expect(found).toEqual([]);
+  });
+
+  it('refuses the retired {diff_output} and passes the placeholders BMAD substitutes', () => {
+    expect(unsubstituted('Review content:\n\n{diff_output}\n')).toEqual(['{diff_output}']);
+    expect(unsubstituted('read {spec_file} and {diff_file}')).toEqual([]);
   });
 });
