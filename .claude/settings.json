@@ -72,6 +72,7 @@
   },
   "skillOverrides": {
     "awwwards": "name-only",
-    "jury": "name-only"
+    "jury": "name-only",
+    "security-audit": "name-only"
   }
 }
