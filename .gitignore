@@ -225,3 +225,7 @@ capacity-week/
 # repository root on the bind mount: a package the lockfile gains lands here on the
 # next container run (observed 2026-09-28, Story 3-1). Local state, never committed.
 /.pnpm-store/
+
+# The designer's brand kit (logo, palette, fonts, interface resources). A story commits only the
+# production file it ships; the kit itself is never tracked (Operator ruling 2026-12-03).
+/assets/
