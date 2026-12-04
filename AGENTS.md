@@ -313,6 +313,9 @@ does not replace it.
   locally and never pushes; the orchestrating session reviews the commit, then pushes it. Satellite
   work goes by pull request to that Satellite's `dev`. `main` is promoted once per epic by a pull
   request from `dev` that the Operator merges, and that merge deploys cuatro.dev.
+- A security fix does not wait for its epic (ruled 2026-12-04): once it is on `dev` and green, a pull
+  request from `dev` promotes it to `main`, and the Operator merges it. A fix with a box step reaches
+  `main` first, because the by-hand rollouts run from the box's checkout, which the Deploy resets to `main`.
 - `assets/` holds the designer's brand kit and is never committed (`.gitignore`). A story that ships
   part of it commits only the production file it serves, and a font only with its licence file;
   source files, drafts and guides stay in `assets/`, and no subagent reads the folder.
