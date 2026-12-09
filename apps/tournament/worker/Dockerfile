@@ -2,7 +2,7 @@
 # compose service `tournament-worker`, built from this directory alone, since Turborepo governs the
 # JS/TS side only (AD-2). `.github/workflows/image-tournament.yml` builds it and pushes it tagged with
 # the commit sha. It is imaged, not placed (AD-9, Story 3-7). Its tests run in CI's `test` job.
-FROM golang:1.26.4-alpine AS builder
+FROM golang:1.26.11-alpine AS builder
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
