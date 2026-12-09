@@ -27,6 +27,12 @@ ignoredBuiltDependencies:
 # root: one `ioredis` for the application and BullMQ, so their connection types agree (Story 3-6).
 overrides:
   ioredis: 5.10.1
+  # `@prisma/config` pins `effect` exactly in every Prisma 6 and 7 release so far, so this keeps it on a
+  # patched release in the same major. Drop this once Prisma's own pin reaches a patched release.
+  '@prisma/config>effect': 3.22.1
+  # Next 15.5 pins `postcss` 8.4.31 exactly, so this keeps the tracker's Next 15 on 8.5.23, the patched
+  # release Next 16.4 already pins. Drop this when the tracker moves to Next 16.
+  'next@15>postcss': 8.5.23
 
 # `@hookform/resolvers` imports `zod` without declaring it, so it resolved whichever `zod` pnpm hoisted,
 # and finance's typecheck turned on that order (DW-272). Declared as a peer, it resolves finance's own.
