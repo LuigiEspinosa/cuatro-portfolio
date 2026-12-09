@@ -35,6 +35,11 @@ overrides:
   # Next 15.5 pins `postcss` 8.4.31 exactly, so this keeps the tracker's Next 15 on 8.5.23, the patched
   # release Next 16.4 already pins. Drop this when the tracker moves to Next 16.
   'next@15>postcss': 8.5.23
+  # `@prisma/config` 6 pins `deepmerge-ts` 7.1.5 exactly, and no Prisma 6 release moves it, so this keeps
+  # the tracker's Prisma CLI on the patched 8 line, which Prisma 7.10.1's own `@prisma/config` already
+  # takes. Both hand `deepmerge` to `c12` as the merger for the loaded config. Drop this when the tracker
+  # moves to Prisma 7.
+  '@prisma/config@6>deepmerge-ts': 8.0.2
 
 # `@hookform/resolvers` imports `zod` without declaring it, so it resolved whichever `zod` pnpm hoisted,
 # and finance's typecheck turned on that order (DW-272). Declared as a peer, it resolves finance's own.
