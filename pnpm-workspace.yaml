@@ -28,7 +28,9 @@ ignoredBuiltDependencies:
 overrides:
   ioredis: 5.10.1
   # `@prisma/config` pins `effect` exactly in every Prisma 6 and 7 release so far, so this keeps it on a
-  # patched release in the same major. Drop this once Prisma's own pin reaches a patched release.
+  # patched release in the same major. The finance image installs its migration toolchain with npm, so
+  # `apps/finance/Dockerfile` repeats this override, and `docker/__tests__/finance-image.test.ts` holds
+  # the two equal. Drop both once Prisma's own pin reaches a patched release.
   '@prisma/config>effect': 3.22.1
   # Next 15.5 pins `postcss` 8.4.31 exactly, so this keeps the tracker's Next 15 on 8.5.23, the patched
   # release Next 16.4 already pins. Drop this when the tracker moves to Next 16.

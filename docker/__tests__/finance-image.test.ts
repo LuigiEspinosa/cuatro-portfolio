@@ -54,6 +54,13 @@ describe('apps/finance/Dockerfile', () => {
     for (const [name, version] of pins) expect(version, `${name} drifted from pnpm-lock.yaml`).toBe(resolved(LOCKFILE, name));
   });
 
+  it('repeats the effect override pnpm-workspace.yaml gives @prisma/config, which npm never reads', () => {
+    const pnpm = /^ {2}'@prisma\/config>effect': (\S+)$/m.exec(read('pnpm-workspace.yaml'))?.[1];
+    const manifest = /^RUN echo '(\{.*\})' > package\.json$/m.exec(instructions.join('\n'))?.[1] ?? '{}';
+    expect(pnpm, 'pnpm-workspace.yaml overrides no effect').toMatch(/^\d/);
+    expect(JSON.parse(manifest).overrides?.['@prisma/config']?.effect).toBe(pnpm);
+  });
+
   it('names a pin that drifts from the lockfile', () => {
     expect(resolved(LOCKFILE, 'prisma'), 'the lockfile reader found nothing').toMatch(/^\d/);
     const drifted = npmPins(DOCKERFILE.replace(/prisma@[\d.]+/, 'prisma@0.0.1'));
