@@ -16,7 +16,17 @@ export default defineConfig({
     // `apps/finance`, `apps/tracker` and `apps/tournament` are workspaces with their own aliases and
     // environments, and run their suites by filter in CI's `test` job (Stories 3-5 to 3-7, DW-258).
     // Under this config `@` would name the Hub.
-    exclude: [...configDefaults.exclude, 'tests/e2e/**', 'apps/finance/**', 'apps/tracker/**', 'apps/tournament/**'],
+    //
+    // `.claude/` holds git-ignored copies of reviewed third-party skills, some carrying test files of
+    // their own, and none of them is this repository's suite (tooling work order 2026-12-03, § 3.2).
+    exclude: [
+      ...configDefaults.exclude,
+      'tests/e2e/**',
+      'apps/finance/**',
+      'apps/tracker/**',
+      'apps/tournament/**',
+      '.claude/**',
+    ],
   },
   resolve: {
     alias: {

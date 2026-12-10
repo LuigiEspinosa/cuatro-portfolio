@@ -1,0 +1,12 @@
+# Team override for bmad-retrospective, per the tooling work order
+# (_bmad-output/planning-artifacts/research/tooling-setup-2026-12-03.md,
+# § 4.9). A persistent fact rather than activation_steps_append, which runs
+# before Phase 1 has fixed the epic. Arrays append to the shipped defaults.
+# Verify the merge with:
+#   uv run _bmad/scripts/resolve_customization.py --skill .claude/skills/bmad-retrospective --project-root . --key workflow
+
+[workflow]
+
+persistent_facts = [
+  """Once Phase 1 (Gather) has fixed the epic's stories, commits and diff range, run three audits on the epic's changed files and fold their findings into the evidence: `ponytail:ponytail-audit` for over-engineering; `click-path-audit` for user-facing flows whose steps work alone but cancel each other out; and security-audit in Guidance mode only, read by path from `.claude/skills/security-audit/SKILL.md` and `.claude/skills/security-audit/ATTACK-CLASSES.md` (static review: never run target code, build a sandbox or container, or change HOME, environment variables or the user profile; never open a `.env` or `.env.*` file, `assets/` or `_bmad-output/private/`). A security gap the epic left unfixed reaches the retrospective, and any other committed file, only as `pre-existing security finding, tracked privately`; its details are appended under a dated heading to `_bmad-output/private/security-findings.md`, which `.git/info/exclude` keeps out of git. If an audit skill is unavailable, say so in one line and continue.""",
+]

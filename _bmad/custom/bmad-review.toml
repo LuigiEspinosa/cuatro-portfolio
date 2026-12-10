@@ -1,0 +1,41 @@
+# Team override for bmad-review, per the tooling work order
+# (_bmad-output/planning-artifacts/research/tooling-setup-2026-12-03.md,
+# § 4.3). Lens subagents are told never to invoke a skill, so each lens below
+# reads its method by path. Lenses merge by code: these four codes are new and
+# append to the shipped lenses.
+# Verify the merge with:
+#   uv run _bmad/scripts/resolve_customization.py --skill .claude/skills/bmad-review --project-root . --key workflow
+
+[workflow]
+
+persistent_facts = [
+  """This repository is public (AGENTS.md § Branch model and private material). When a review's findings are written to a committed file, a security gap that the reviewed content does not fix appears there only as `pre-existing security finding, tracked privately`, with no file, route, parameter, mechanism or rating, and its full details are appended under a dated heading at the end of `_bmad-output/private/security-findings.md`, which `.git/info/exclude` keeps out of git. No tool opens, prints or copies a secret: no `.env` or `.env.*` file is read, `.env.example` included, and no lens reads `assets/` or `_bmad-output/private/`.""",
+]
+
+[[workflow.lenses]]
+code = "accessibility"
+name = "Accessibility"
+applies_to = "any"
+when = "UI code, markup or styles, and user-facing documents such as DESIGN.md, EXPERIENCE.md, RESTYLE-SPEC.md or a UI story."
+instruction = """Review against this repository's accessibility floor, read by path rather than recalled, in plain text with no skill. Read `EXPERIENCE.md` § Accessibility Floor (the WCAG level it targets and every requirement it lists, with where each binds), and `DESIGN.md` § Colors (Conformance) and § Layout & Spacing (The hit-target floor), under `_bmad-output/planning-artifacts/ux-designs/ux-cuatro-portfolio-2026-08-15/`. Apply that level and each listed requirement to the content, then what any review at that level covers: keyboard reach and order, visible focus, names and roles, and form errors that are identified and recoverable. Where the floor and a generic checklist disagree, the floor wins. Emit findings in the canonical fields."""
+
+[[workflow.lenses]]
+code = "ponytail"
+name = "Ponytail"
+applies_to = "code"
+when = "Code or diffs."
+instruction = """Read the ponytail-review method by path: take `plugins["ponytail@ponytail"][0].installPath` from `~/.claude/plugins/installed_plugins.json` (resolve `~` to `$HOME` or `%USERPROFILE%` first), read `<installPath>/skills/ponytail-review/SKILL.md`, and apply it to the content exactly as written, over-engineering only. Keep its one-line finding format; that shape wins for this lens. If the file is unreadable, report that exact failure and stop."""
+
+[[workflow.lenses]]
+code = "security"
+name = "Security (Guidance mode)"
+applies_to = "code"
+when = "Code that touches auth, sessions, the demo principal, roles and admin guards, money, database access or migrations, route handlers, validators, the edge or deploy configuration, dependencies or secrets."
+instruction = """Read `.claude/skills/security-audit/SKILL.md` and `.claude/skills/security-audit/ATTACK-CLASSES.md` in the repository by path, and apply them in Guidance mode only: static review of the content; never run target code, never build a sandbox or container, never change HOME, environment variables or the user profile, and write no artifacts. Never open a `.env` or `.env.*` file (`.env.example` included) or anything under `assets/` or `_bmad-output/private/`, and never copy a secret into a finding. Weigh these attack classes first: identity and sessions (the Hub's OIDC client, the tournament's Steam sign-in, the finance and tracker auth modules); per-item authorization and ownership scope (the tracker's demo principal and scoped data access, the tournament's roles and admin guards); check-then-act races; rollback after partial failure; validation at trust boundaries; timezone logic; money in the finance copy (negative, zero and overflow amounts, precision loss); secrets handling; and the supply chain. Each finding cites file and line and states the required fix, in the canonical fields."""
+
+[[workflow.lenses]]
+code = "modern-web"
+name = "Modern Web"
+applies_to = "code"
+when = "HTML, CSS or client-side TSX that uses a web platform feature."
+instruction = """For each web platform feature the content uses (a dialog, popover or menu, anchor positioning, container queries, view transitions, a form, validation, autofill, loading performance), Grep a keyword over `.claude/skills/modern-web-guidance/guides/`, read the matching guide, and report where the content departs from its pattern or lacks its fallback, citing the guide id. Never run the modern-web-guidance npm CLI or the upstream legacy-scan. Paraphrase a guide rather than quote it. Emit findings in the canonical fields."""

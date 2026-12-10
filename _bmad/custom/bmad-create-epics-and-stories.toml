@@ -1,0 +1,12 @@
+# Team override for bmad-create-epics-and-stories, per the tooling work order
+# (_bmad-output/planning-artifacts/research/tooling-setup-2026-12-03.md,
+# § 4.6). Arrays append to the shipped defaults.
+# Verify the merge with:
+#   uv run _bmad/scripts/resolve_customization.py --skill .claude/skills/bmad-create-epics-and-stories --project-root . --key workflow
+
+[workflow]
+
+persistent_facts = [
+  """Every UI story names, in its spec, the design skills and modern-web-guidance guides its implementer needs: `animate` for motion, `apple-design` for type and for hover, focus and press states, `mobile-native` for viewport, inputs and touch, `dataviz` for charts, `frontend-design` for a new screen, awwwards' references for a public surface of the Hub only, and the guide id for each web platform pattern. The story spec is how they reach Build's implementer, which starts with no other context.""",
+  """This repository is public. Write a security requirement only as the required behavior and its PRD id. Never write what the shipped code lacks, how anything could be exploited, or where a weakness lives: no file path, line number, port, hostname, header or credential tied to a weakness. Naming where a required control lives in the target design is fine. A security finding a change does not fix reaches a committed file only as "pre-existing security finding, tracked privately", and its details go to `_bmad-output/private/security-findings.md`, which `.git/info/exclude` keeps out of git. No tool opens, prints or copies a secret: no `.env` or `.env.*` file is read, `.env.example` included.""",
+]

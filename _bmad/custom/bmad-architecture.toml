@@ -1,0 +1,23 @@
+# Team override for bmad-architecture, per the tooling work order
+# (_bmad-output/planning-artifacts/research/tooling-setup-2026-12-03.md,
+# § 4.5). Arrays append to the shipped defaults.
+# Verify the merge with:
+#   uv run _bmad/scripts/resolve_customization.py --skill .claude/skills/bmad-architecture --project-root . --key workflow
+
+[workflow]
+
+activation_steps_prepend = [
+  """Graphify: run `graphify update .` from the repository root. It is incremental and AST only (no LLM). Report its one-line node and edge count. For structural questions about this existing codebase, query the graph first (`graphify query "<question>"`, `graphify affected "<symbol>"`, `graphify path "A" "B"`), then read only the files it names. If `graphify` is not on PATH, say so in one line and continue; it is an aid, not a gate.""",
+]
+
+persistent_facts = [
+  """This repository is public. Write a security requirement only as the required behavior and its PRD id. Never write what the shipped code lacks, how anything could be exploited, or where a weakness lives: no file path, line number, port, hostname, header or credential tied to a weakness. Naming where a required control lives in the target design is fine. A security finding a change does not fix reaches a committed file only as "pre-existing security finding, tracked privately", and its details go to `_bmad-output/private/security-findings.md`, which `.git/info/exclude` keeps out of git. No tool opens, prints or copies a secret: no `.env` or `.env.*` file is read, `.env.example` included.""",
+]
+
+external_sources = [
+  """Chrome's modern web guidance, read locally: when an AD commits to a browser feature, Grep `.claude/skills/modern-web-guidance/guides/` for it, read the matching guide, and cite its id and Baseline status. Use the guides to state the browser support policy the architecture sets: which Baseline level the applications target, and how a feature outside it falls back. Never run the npm CLI.""",
+]
+
+finalize_reviewers = [
+  """Security review in Guidance mode: read `.claude/skills/security-audit/SKILL.md` and `.claude/skills/security-audit/ATTACK-CLASSES.md` by path and threat-model the spine in Guidance mode only: static review, never run code, build a sandbox or change HOME, environment variables or the user profile, write no audit artifacts (no findings.json, run metadata or output directory), so the reviewer gate's review file is the only file you write; never open a `.env` or `.env.*` file, `assets/` or `_bmad-output/private/`; and do not spawn subagents of your own. Cover identity (the issuer and each application's OIDC client, `ops/identity-issuer.md`), sessions, the demo principal's ownership scope (`ops/demo-principal.md`), the tournament's roles and admin guards, database access and migrations, the edge (`ops/traefik/`), the deploy path, contract publication and personal data, weighing access control and per-item authorization, check-then-act races, rollback after partial failure and validation at trust boundaries first. Each finding names the AD it attacks and the change it requires. A finding about shipped code that the spine does not fix reaches the review file only as `pre-existing security finding, tracked privately`, with its details appended under a dated heading to `_bmad-output/private/security-findings.md`.""",
+]

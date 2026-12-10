@@ -28,7 +28,9 @@ RUN pnpm --filter finance build
 FROM node:24-slim AS migrate
 WORKDIR /app/migrate
 RUN apt-get update && apt-get install --yes --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
-RUN npm install --no-save --no-audit --no-fund prisma@7.6.0 dotenv@17.3.1
+# npm never reads `pnpm-workspace.yaml`, so this install repeats its `@prisma/config>effect` override.
+RUN echo '{"overrides":{"@prisma/config":{"effect":"3.22.1"}}}' > package.json
+RUN npm install --no-save --no-audit --no-fund prisma@7.10.1 dotenv@17.3.1
 
 FROM node:24-slim AS runner
 # openssl is for the schema engine `finance-migrate` runs from this image; the server needs none.

@@ -54,6 +54,13 @@ export function SetupMFAFom() {
       return;
     }
 
+    // Better Auth answers `enable` per method, and only the TOTP answer carries the URI and the backup
+    // codes. TOTP is the default this call relies on, so any other answer is a failed setup.
+    if (data.method !== "totp") {
+      setError("Failed to initialize MFA.");
+      return;
+    }
+
     setTotpUri(data.totpURI);
     setBackupCode(data.backupCodes);
     setStage("provision");

@@ -303,3 +303,22 @@ itself are persistent facts in `_bmad/custom/bmad-build.toml`; these bind every 
   naming `ci.yml` alone never read them.
 - **An agent step gated on an Operator row waits for that row's dated completion** (Epic 8 action
   60). Never push, or in a Satellite open the PR, first and draft the gated work after.
+
+## Branch model and private material
+
+Ruled by the Operator at re-entry on 2026-12-03. Kept outside the managed block so a context refresh
+does not replace it.
+
+- `dev` is the working branch and takes reviewed commits by direct push. A BMAD build session commits
+  locally and never pushes; the orchestrating session reviews the commit, then pushes it. Satellite
+  work goes by pull request to that Satellite's `dev`. `main` is promoted once per epic by a pull
+  request from `dev` that the Operator merges, and that merge deploys cuatro.dev.
+- A security fix does not wait for its epic (ruled 2026-12-04): once it is on `dev` and green, a pull
+  request from `dev` promotes it to `main`, and the Operator merges it. A fix with a box step reaches
+  `main` first, because the by-hand rollouts run from the box's checkout, which the Deploy resets to `main`.
+- `assets/` holds the designer's brand kit and is never committed (`.gitignore`). A story that ships
+  part of it commits only the production file it serves, and a font only with its licence file;
+  source files, drafts and guides stay in `assets/`, and no subagent reads the folder.
+- `_bmad-output/private/` holds the re-entry assessment and the details of security findings, and is
+  never committed (`.git/info/exclude`). A committed file names an unfixed security finding only as
+  "pre-existing security finding, tracked privately".

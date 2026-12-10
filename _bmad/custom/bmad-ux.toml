@@ -1,0 +1,27 @@
+# Team override for bmad-ux, per the tooling work order
+# (_bmad-output/planning-artifacts/research/tooling-setup-2026-12-03.md,
+# § 4.4). Arrays append to the shipped defaults.
+# Verify the merge with:
+#   uv run _bmad/scripts/resolve_customization.py --skill .claude/skills/bmad-ux --project-root . --key workflow
+
+[workflow]
+
+persistent_facts = [
+  """The visual source of truth is this repository's own design contract, `contracts/tokens.css`, `contracts/fonts.css` and `contracts/tailwind.css` (generated from `packages/`, never edited by hand), together with the UX spines in `_bmad-output/planning-artifacts/ux-designs/ux-cuatro-portfolio-2026-08-15/`: `DESIGN.md`, `EXPERIENCE.md`, `RESTYLE-SPEC.md`, and the standing audit `review-apple-design-2026-09-15.md`. Read the sections a task needs rather than whole files, and cite a value by path and section rather than restating it. The re-entry updates both from the designer's brand kit in `assets/`, which the session itself reads and passes on as values; no subagent reads `assets/`. The kit reaches a committed file only as the final production asset a story ships (a logo file, a palette value in the token contract, a licensed font with its licence file), never as source files, drafts, guides or notes about them. Journeys and examples use a fictional protagonist with made-up names and numbers.""",
+]
+
+creative_tools = [
+  """frontend-design, for aesthetic direction within this repository's contract: invoke `frontend-design:frontend-design`. The contract and the UX spines outrank it.""",
+  """dataviz, for chart and KPI tile options: invoke the `dataviz` skill when a screen needs a chart. It is host-provided and may be missing in a headless run; if it is, say so in one line and continue.""",
+  """awwwards, for the concept and art direction of the Hub's public surfaces only (never a screen of the tracker, the tournament or the finance copy, and never the Hub's `/auth/` routes): first read section 3.5 of `_bmad-output/planning-artifacts/research/tooling-setup-2026-12-03.md`, whose limits win, then invoke the `awwwards` skill by name for its concept and art direction phases only. This repository's contract and UX spines win every conflict. The concept goes to `awwwards-concept.md` in the UX folder, never into `DESIGN.md`, `EXPERIENCE.md` or `RESTYLE-SPEC.md`. Its brief never reads `_bmad-output/private/`, `assets/`, memory files or the vault; public copy carries only what the live site already publishes about the Operator, and every figure is fictional.""",
+]
+
+external_sources = [
+  """Chrome's modern web guidance, read locally: before committing a web platform behavior (a dialog, popover or menu, anchor positioning, view transitions, container queries, a form or autofill), Grep `.claude/skills/modern-web-guidance/guides/` for it, read the matching guide, and cite its id and Baseline status. Never run its npm CLI.""",
+]
+
+finalize_reviewers = [
+  """Apple design review: read `~/.claude/skills/apple-design/SKILL.md` (resolve `~` to `$HOME` or `%USERPROFILE%` first) and review DESIGN.md and EXPERIENCE.md against it. This repository's contract and its settled decisions win; report only the departures they do not settle, and an existing gap in `review-apple-design-2026-09-15.md` only if the change widened it.""",
+  """Mobile review: read `~/.claude/skills/mobile-native/SKILL.md` (resolve `~` to `$HOME` or `%USERPROFILE%` first) and review EXPERIENCE.md and the mockups for viewport, input, touch and safe-area behavior. The Hub is mobile-first (NFR-5).""",
+  """jury on the promoted mockups or the Hub, as evidence only: first read section 3.5 of `_bmad-output/planning-artifacts/research/tooling-setup-2026-12-03.md`, whose limits win, then invoke the `jury` skill by name. Serve the mockups with its `serve.mjs`, which binds 127.0.0.1. Serve the Hub with `corepack pnpm --filter hub build`, then `corepack pnpm --filter hub start -p 4400 -H 127.0.0.1` in the background, and stop the server when the run ends (on this host, `taskkill /F /T /PID <pid>` for the process listening on 127.0.0.1:4400). Run its scripts from `~/.cache/jury` and never rerun `npm i` there or in the project. Pass `--out` and the audit output as absolute paths under this repository's `.jury/` or `.shots/`, since a relative path lands in `~/.cache/jury`, and never point `--out` at a folder holding real images, since it deletes the `.png` files there. Report only: skip its closing offer to fix or redesign. Its scores are evidence, never a gate, because the rubric is tuned for award sites and rewards decorative motion. It cannot sign in, so it covers the mockups and the Hub's public pages.""",
+]

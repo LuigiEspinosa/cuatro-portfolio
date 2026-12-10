@@ -4,12 +4,17 @@
 # ruling 2026-09-24, Epic 1 retrospective action 12). Story 9-2 added the four
 # process facts on 2026-10-18 (Epic 2 actions 11, 12 and 14, Epic 8 action 61);
 # the process rules for every agent are in AGENTS.md, outside the managed block.
+# The re-entry's tooling step merged in the reviewed project skills, the Git,
+# guides and security facts, the one-shot layers and the {diff_file}
+# placeholder on 2026-12-03 (tooling work order,
+# _bmad-output/planning-artifacts/research/tooling-setup-2026-12-03.md, § 4.1).
 #
 # Merges over .claude/skills/bmad-build/customize.toml: lists append to the
-# shipped list, strings replace the shipped value, [[workflow.review_layers]]
-# merge by id (the three shipped layers stay; the three below are added).
+# shipped list, strings replace the shipped value, and both
+# [[workflow.review_layers]] and [[workflow.oneshot_review_layers]] merge by id
+# (the shipped layers stay; the four below are added to each route).
 # Verify the merge with:
-#   uv run _bmad/scripts/resolve_customization.py --skill .claude/skills/bmad-build --key workflow
+#   uv run _bmad/scripts/resolve_customization.py --skill .claude/skills/bmad-build --project-root . --key workflow
 #
 # What each tool is on this machine, and the record of the decision:
 #   Ponytail      plugin ponytail@ponytail. Its rules text arrives through the
@@ -37,6 +42,12 @@
 #                 demand; the other nine in that repository were judged
 #                 redundant or off-stack and are not installed. The standing
 #                 audit is review-apple-design-2026-09-15.md beside EXPERIENCE.md.
+#   Project skills security-audit (Guidance mode only), modern-web-guidance
+#                 (Chrome's guides, read-only, never its CLI), jury and
+#                 awwwards, git-ignored in .claude/skills/ at the commits the
+#                 tooling work order pins (§ 3). jury and awwwards are visible
+#                 to the model by name only (skillOverrides in
+#                 .claude/settings.json).
 #
 # Constitution rule order still holds: a tool recommendation never outranks
 # this repository's AGENTS.md. Where an ECC skill's generic commands differ from
@@ -46,7 +57,7 @@
 
 activation_steps_prepend = [
   """Graphify: run `graphify update .` from the repository root. It is incremental and AST only (no LLM), and it also builds the graph from nothing. Report its one-line node and edge count. If `graphify` is not on PATH, say so in one line and continue without the graph; it is an aid to investigation, not a gate.""",
-  """context-mode: if the `mcp__plugin_context-mode_context-mode__ctx_*` tools are available, route long command output, large file reads and web fetches through them for the whole run, as the routing injected at session start instructs. If they are absent, say so in one line and continue; do not install or repair anything mid-run.""",
+  """context-mode: if the `mcp__plugin_context-mode_context-mode__ctx_*` tools are available, route long command output, large file reads and web fetches through them for the whole run, as the routing injected at session start instructs. If they are absent, say so in one line and continue. If a ctx_* call fails (on this host its shell language can fail while python works), run that command with the native tool and continue. Do not install or repair anything mid-run.""",
 ]
 
 persistent_facts = [
@@ -59,6 +70,9 @@ persistent_facts = [
   """Planted assertions (Epic 2 retrospective action 12). Every new test assertion is planted before it is trusted: break the code or input it guards once on purpose, watch that assertion fail, restore it, and record the failure's output in the spec beside the assertion. Guards added in review and fix rounds are planted the same way as the first pass's. An assertion with no recorded planted failure is not done.""",
   """Independent verifier (Epic 2 retrospective action 11). Every unattended Build run (bmad-loop, a workflow sub-agent) and every package of stories is checked by an independent verifier launched as a separate agent that took no part in writing it, after this run's own review layers. The inline review layers are never that verifier: in Epic 2 the separate verifier refused six deliveries they had passed. The spec records the verifier's verdict, a clean pass included, or says no independent verifier ran (AGENTS.md § Policy). A run that cannot launch one leaves the verdict `pending` and says so, and never writes a verdict for itself.""",
   """Emil design skills are installed at user level (~/.claude/skills/). When the spec adds or changes motion (a transition, an enter or exit, a disclosure, an entrance timeline), invoke the `animate` skill before writing it and follow its decision order: should it animate at all, what purpose, which tool, which properties, which curve and duration, how it interrupts, how it exits. This repository's design spec outranks the skill where they disagree, and the spec's decisions are not defects: the motion vocabulary is `contracts/tokens.css` (`--dur-micro`, `--dur-minor`, `--dur-major`, `--dur-exit`, `--ease-entrance`, `--ease-exit`, `--ease-toggle`), never a literal and never a new motion dependency (GSAP is installed; no Motion, Framer Motion or spring library); transform and opacity only, with the disclosure's height tween as the one named exception (`EXPERIENCE.md` § Work item); one orchestrated entrance per page load and no scroll-triggered fade-up (`EXPERIENCE.md` § Motion); no bounce, overshoot or gesture; no `:active` treatment (`RESTYLE-SPEC.md` § 1 States); no alpha ground or `backdrop-filter` outside `--c-scrim` (`DESIGN.md` § Rules); and `prefers-reduced-motion` read in JS for every GSAP duration, because the contract's 1ms collapse reaches CSS only. `apple-design` is what the Design Review layer measures the surface against, so read it before writing type, hover or focus states rather than meeting it at review; `mobile-native` is on demand. The standing audit is `review-apple-design-2026-09-15.md` beside `EXPERIENCE.md`.""",
+  """Git in this repository (AGENTS.md § Branch model and private material): `dev` is the working branch, so working on `dev` is never a branch mismatch and step 1's version control check does not halt for it (a dirty tree still does). After a verified change, re-run the verification commands for every workspace the change touches on the final tree (the ECC Verification Loop layer lists them), then commit locally with a Conventional Commit subject line only (`type(scope): summary`, one `-m`, no body, no trailer). Never push, never touch `main`, and never open or offer a pull request, whatever a step's next-action line suggests: the orchestrating session reviews the commit and pushes it to `dev`, and `main` is promoted once per epic by a pull request the Operator merges.""",
+  """Web platform guides: in step 2, for each web platform capability the spec touches (a dialog, popover or menu, anchor positioning, container queries, view transitions, a form, validation, autofill, Core Web Vitals), find the matching guide with Grep over `.claude/skills/modern-web-guidance/guides/` and record its id and Baseline status in the spec's Design Notes (on the one-shot route, in Implementation Notes), so the implementer and the Design Review layer read the same guide. Never run the modern-web-guidance npm CLI.""",
+  """This repository is public (AGENTS.md § Branch model and private material). When a review layer reports a security gap that this change does not fix, no committed file (the spec and its triage log, a review, `deferred-work.md` should a dated Operator ruling reopen it, a commit subject) may carry its file, route, parameter, mechanism or rating: it reads there only as `pre-existing security finding, tracked privately`. Append the full finding under a dated heading at the end of `_bmad-output/private/security-findings.md` (create the file if it is absent; `.git/info/exclude` keeps it out of git, and it is never staged), and list it in the completion report under the same phrase, as the no-new-deferred-work fact asks. A gap this change fixes is described normally, since the fix ships in the same commit. Write a security requirement only as the required behavior and its PRD id. No tool opens, prints or copies a secret: no `.env` or `.env.*` file is read, `.env.example` included, and no subagent reads `assets/` or `_bmad-output/private/`.""",
 ]
 
 implementation_handoff = """
@@ -67,6 +81,14 @@ Launch a subagent with no prior conversation context, with this prompt:
 > Read {spec_file} fully and implement it: the spec is the sole source of truth. Load every file listed in its frontmatter `context:` before you start.
 >
 > Before changing a symbol that has callers outside the spec's `context:` list, run `graphify affected "<symbol>"` from the repository root and read what it names. If `graphify` is unavailable, say so once and continue.
+>
+> Skills, only when the work calls for them (resolve `~` to `$HOME` or `%USERPROFILE%` before reading a file under it): for motion, invoke the `animate` skill first and hold it to this repository's design spec: durations and easings come from the motion roles in `contracts/tokens.css`, whose durations win over the skill's under-300ms rule, the rules come from `EXPERIENCE.md` § Interaction Primitives under `_bmad-output/planning-artifacts/ux-designs/ux-cuatro-portfolio-2026-08-15/`, `prefers-reduced-motion` gates every duration, and where it says to invoke `pick-ui-library`, use the application's existing components and `RESTYLE-SPEC.md` § The vocabulary instead and never install a skill; for type, or hover, focus and press states, read `~/.claude/skills/apple-design/SKILL.md`; for viewport, inputs or touch, read `~/.claude/skills/mobile-native/SKILL.md`; for charts, use the `dataviz` skill, and if it is not available say so in one line and continue; for a web platform pattern or its fallback, read the guide the spec's Design Notes name under `.claude/skills/modern-web-guidance/guides/` (or Grep a feature keyword there; never run its npm CLI); for a new screen, use `frontend-design:frontend-design`, ranked below the UX spines and the token contract; for a public surface of the Hub only, never a screen of the tracker, the tournament or the finance copy, read `engine.md`, `nextjs.md`, `webgl.md` and `patterns.md` in `.claude/skills/awwwards/references/`, after reading section 3.5 of `_bmad-output/planning-artifacts/research/tooling-setup-2026-12-03.md`, whose limits win over those references.
+>
+> Privacy: This repository is public, and cuatro.dev is the Operator's public professional profile: a committed file may carry only what the live site already publishes about the Operator (the public name, the public CV, the published project list). Never write into a committed file an account identifier, email address, credential, amount, price or other financial figure, home location, health detail, a real record from any of the estate's databases, or anything about the design engagement (the designer's identity, brief, terms or invoices). Name no real person other than the Operator. The brand kit in `assets/` reaches a committed file only as the final production asset a story ships (a logo file, a palette value in the token contract, a licensed font with its licence file), never as source files, drafts, guides or notes about them. Fixtures, journeys and examples use a fictional protagonist with made-up names and numbers.
+>
+> Security: This repository is public. Write a security requirement only as the required behavior and its PRD id. Never write what the shipped code lacks, how anything could be exploited, or where a weakness lives: no file path, line number, port, hostname, header or credential tied to a weakness. Naming where a required control lives in the target design is fine. A security finding a change does not fix reaches a committed file only as "pre-existing security finding, tracked privately", and its details go to `_bmad-output/private/security-findings.md`, which `.git/info/exclude` keeps out of git. No tool opens, prints or copies a secret: no `.env` or `.env.*` file is read, `.env.example` included.
+>
+> Never read anything under `assets/`, `_bmad-output/private/`, `capacity-week/` or `.bmad-loop/runs/`. Outside this repository, read only the skill files named above and the toolchains' own package caches, never another repository, notes or memory files.
 >
 > When done, report what you changed, how you verified it, and anything left incomplete or risky.
 """
@@ -77,17 +99,17 @@ Invoke the `agent-self-evaluation` skill on this Build run: score the completed 
 Then state in the completion summary whether an independent verifier has run on this spec. If none has, say its verdict is pending and that a separate agent must run it (persistent fact, Epic 2 retrospective action 11).
 """
 
+# Full route: each layer reads the staged unified diff at {diff_file}.
+
 [[workflow.review_layers]]
 id = "ponytail-review"
 name = "Ponytail Review"
 instruction = """
 Launch a context-free subagent with this prompt:
 
-Invoke the `ponytail-review` skill and apply it to the diff below exactly as that skill specifies: one line per finding in its `L<line>: <tag> <what>. <replacement>.` format (or `<file>:L<line>: ...` across files), tags `delete:`, `stdlib:`, `native:`, `yagni:` and `shrink:` only, ending with `net: -<N> lines possible.` or `Lean already. Ship.` Over-engineering only; correctness, security and performance belong to the other layers.
+Invoke the `ponytail-review` skill and apply it to the change exactly as that skill specifies: one line per finding in its `L<line>: <tag> <what>. <replacement>.` format (or `<file>:L<line>: ...` across files), tags `delete:`, `stdlib:`, `native:`, `yagni:` and `shrink:` only, ending with `net: -<N> lines possible.` or `Lean already. Ship.` Over-engineering only; correctness, security and performance belong to the other layers.
 
-Review content:
-
-{diff_output}
+Review content: the unified diff at `{diff_file}`. Read that file; it is the content under review.
 
 If the skill is unavailable, report that exact failure and stop. Return only the review result.
 """
@@ -98,11 +120,7 @@ name = "ECC Verification Loop"
 instruction = """
 Launch a context-free subagent with this prompt:
 
-Invoke the `verification-loop` skill and run its phases against the current worktree, substituting this repository's verified commands for the skill's generic ones: build `corepack pnpm --filter hub build` (the root has had no build script since Story 3-2, DW-259), types `corepack pnpm typecheck`, tests `corepack pnpm test --run` (never without `--run`; the full suite takes about two minutes, run all of it). There is no lint gate in this repository, so report Lint as `N/A (no lint command, see AGENTS.md)` rather than FAIL. Skip the coverage threshold and report the test totals instead. For the diff phase use the diff below, not `git diff HEAD~1`. Produce the skill's VERIFICATION REPORT with real command output excerpts. Never report a PASS you did not observe.
-
-Diff under review:
-
-{diff_output}
+Invoke the `verification-loop` skill and run its phases against the current worktree, substituting this repository's verified commands (AGENTS.md § Running and verifying) for the skill's generic ones, chosen by the workspaces the diff touches. Always: types `corepack pnpm typecheck`, and tests `corepack pnpm test --run` (never without `--run`, which otherwise starts watch mode and never exits; the full suite takes about two minutes, run all of it; if a suite that spawns WSL's bash fails a case after about 30 seconds with `WSL did not answer`, re-run those files alone with `--no-file-parallelism` before reporting it, DW-135). When the diff touches `apps/hub/`, `contracts/` or `packages/`: build `corepack pnpm --filter hub build` (the root has no build script, DW-259). For each of `apps/finance/`, `apps/tracker/` and `apps/tournament/` the diff touches: `corepack pnpm --filter <app> typecheck` and `corepack pnpm --filter <app> test`, where `<app>` is `finance`, `tracker` or `tournament`; the tracker's job suites need a Redis on `localhost:6379`, which this machine lacks, so name that limit rather than report it as a failure. When it touches `apps/tournament/worker/`: `go vet ./... && go test ./...` in that folder. The browser suite runs only inside the Playwright container, with the command AGENTS.md gives, never on this host: run it when the diff touches the Hub's rendered output (`apps/hub/app/`, `apps/hub/components/`, `apps/hub/hooks/` or a `.css` file under `contracts/`), and otherwise report it as `N/A (no rendered surface in this diff)`. There is no lint gate in this repository, so report Lint as `N/A (no lint command, see AGENTS.md)` rather than FAIL. Skip the coverage threshold and report the test totals instead. In the security scan, search with `git grep -l --untracked -E '<pattern>' -- . ':(exclude,glob)**/.env' ':(exclude,glob)**/.env.*'`, which covers files the change creates while the standard excludes keep `_bmad-output/private/` and `assets/` out, and report file names only, never the matching lines; never open a `.env` or `.env.*` file. There is no `src/`, so point the console.log check at the changed files under `apps/`. For the diff phase read the unified diff at `{diff_file}`, not `git diff HEAD~1`. Produce the skill's VERIFICATION REPORT with real command output excerpts. Never report a PASS you did not observe.
 
 If the skill is unavailable, report that exact failure and stop. Return only the verification report.
 """
@@ -110,22 +128,94 @@ If the skill is unavailable, report that exact failure and stop. Return only the
 [[workflow.review_layers]]
 id = "emil-review-animations"
 name = "Design Review"
+when = "The diff touches a `.scss`, `.css` or `.tsx` file under `apps/` (test files, `__tests__/` and `tests/` excluded), a `.ts` file under `apps/hub/hooks/`, or a `.css` file under `contracts/`. Decide from the file list of the diff file."
+instruction = """
+Before launching, replace GUIDE_IDS in the prompt below with the modern-web-guidance guide ids recorded in the spec's Design Notes, comma separated, or with `none recorded`. Then launch a context-free subagent with this prompt:
+
+First decide what this layer applies to. Read the unified diff at `{diff_file}` and scan its added and changed lines for two things. Surface: a `.scss`, `.css` or `.tsx` file outside `__tests__/` and `tests/`. Motion: `transition`, `animat`, `@keyframes`, `transform`, `gsap`, `ScrollTrigger`, `lenis`, `--dur-`, `--ease-` or `useReduceMotion`, or in a Tailwind class `duration-`, `ease-`, `motion`, `active:` or `data-[state=`. If neither is present, return exactly `No UI surface in this diff. Design review skipped.` and stop.
+
+Read every skill file under the user's home directory, resolving `~` to `$HOME` or `%USERPROFILE%` first. No skill is invoked: `review-animations` is not model-invocable, and reading keeps the layers uniform. Never open a `.env` or `.env.*` file, or anything under `assets/` or `_bmad-output/private/`.
+
+If a surface changed, read `~/.claude/skills/apple-design/SKILL.md` and apply its sections 1 (response), 7 (spatial consistency), 14 (reduced motion), 15 (typography) and 16 (design foundations) to the changed lines. In this repository that means, concretely: tracking and leading come from the `--tr-*` and `--lh-*` roles per size rather than a literal; every `:hover` rule is gated on `@media (hover: hover)`, since touch is the primary user (NFR-5); reduced motion is a gentler equivalent, never a dropped affordance; and a label says what it points at. If the change touches the viewport meta tag, `100vh` or `dvh`, input font size, `touch-action`, overscroll or `safe-area-inset`, also read `~/.claude/skills/mobile-native/SKILL.md` and apply it.
+
+If motion is present, also read `~/.claude/skills/review-animations/SKILL.md` and `~/.claude/skills/review-animations/STANDARDS.md` and apply them exactly as written, except that the durations of the token contract in `contracts/tokens.css` win over their under-300ms default.
+
+Guides recorded for this change: GUIDE_IDS. For each id, read `.claude/skills/modern-web-guidance/guides/<topic>/<id>.md` in the repository (Glob `**/<id>.md` under that folder finds it) and check that the changed lines follow its pattern and its fallback. Never run the modern-web-guidance npm CLI, and paraphrase a guide rather than quote it.
+
+Report in one Before / After / Why findings table, then the tiered verdict ending in Block or Approve, citing `file:line`. Two house rules narrow both standards. First, a value or behaviour that this repository's design spec sets is a settled decision: name it and do not report it. The spec is `EXPERIENCE.md` § Motion, § Pointer and touch and § Work item, `RESTYLE-SPEC.md` § 1 States and `DESIGN.md` § Rules under `_bmad-output/planning-artifacts/ux-designs/ux-cuatro-portfolio-2026-08-15/`, and its settled decisions include no `:active` treatment, no bounce or overshoot, no gesture, no alpha ground or `backdrop-filter` outside `--c-scrim`, the published display and body faces rather than the system font, the disclosure's height tween as the one layout-property animation, and the published `--ease-exit` curve. In `apps/tracker/`, `apps/tournament/` and `apps/finance/`, `RESTYLE-SPEC.md` § The floor and § The ceiling, and that application's entry in `ops/restyle-floor.md` where it has one, settle decisions too. The standing gaps are already recorded in `review-apple-design-2026-09-15.md` beside `EXPERIENCE.md`: report one only if this diff caused or widened it. Second, every proposed fix must reuse the repository's motion tokens (`--dur-micro`, `--dur-minor`, `--dur-major`, `--dur-exit`, `--ease-entrance`, `--ease-exit`, `--ease-toggle` in `contracts/tokens.css`), never introduce a literal, and never add a motion dependency. Design and motion only; correctness, security and performance belong to the other layers.
+
+If a skill file is unavailable, report that exact failure and stop. Return only the review result.
+"""
+
+[[workflow.review_layers]]
+id = "security-audit"
+name = "Security Audit (Guidance mode)"
+when = "The diff touches any of these, decided from the file list of the diff file: a `middleware.ts` or `proxy.ts` under `apps/`; `apps/hub/lib/oidc.ts` or `apps/hub/app/auth/`; under `apps/finance/`, `lib/auth.ts`, `lib/auth-client.ts`, `lib/api-auth.ts`, `lib/crypto.ts`, `lib/money.ts`, `lib/db.ts`, `lib/db/`, `lib/validators/`, `app/(auth)/`, `app/(app)/layout.tsx` or any `page.tsx` under `app/(app)/`; under `apps/tracker/`, `lib/auth.ts`, a `lib/demo-*.ts` module, `lib/scoped-db.ts`, `lib/db.ts`, `lib/db/`, `lib/redis.ts`, `lib/sentry-scrub.ts`, `lib/api/`, `app/(auth)/` or `app/admin/`; under `apps/tournament/`, `lib/auth/`, `lib/steam/`, `lib/admin/`, `lib/supabase/`, `lib/ingest.ts`, `app/auth/`, `supabase/migrations/`, `supabase/config.toml`, `worker/config/`, `worker/db/`, `worker/store/`, `worker/ingest/`, `worker/go.mod` or `worker/go.sum`; any `lib/env.ts` under `apps/`; any `route.ts` under `apps/*/app/`; any `prisma/` folder under `apps/`; `ops/postgres/`, `ops/traefik/`, `.github/workflows/`, `ops/deploy-remote.sh`, `ops/demo-reset.sh`, `ops/s3-object.sh`, `ops/provider-swap.sh`, or any `ops/*-backup.sh` or `ops/*-restore-verify.sh`; or a dependency or build manifest: any `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, any `next.config.*` or `Dockerfile`, or a compose file (`docker-compose.yml`, `apps/finance/docker-compose.yml`, `ops/postgres/compose.yml`, `ops/traefik/compose.yml`)."
 instruction = """
 Launch a context-free subagent with this prompt:
 
-First decide what this layer applies to. Scan the added and changed lines of the diff below for two things. Surface: a `.scss` or `.tsx` file outside `__tests__/` and `tests/`. Motion: `transition`, `animat`, `@keyframes`, `transform`, `gsap`, `ScrollTrigger`, `lenis`, `--dur-`, `--ease-` or `useReduceMotion`. If neither is present, return exactly `No UI surface in this diff. Design review skipped.` and stop.
+Invoke the `security-audit` skill in Guidance mode only, for a focused review of the unified diff at `{diff_file}`. Read that file; it is the content under review. Guidance mode here means static review: read the source, and never run target code, never build a sandbox or container, and never change HOME, environment variables or the user profile. Run no six-phase audit, create no output directory and write no artifacts; a lead that would need execution stays `needs_validation`. Never open a `.env` or `.env.*` file (`.env.example` included) or anything under `assets/` or `_bmad-output/private/`, and never copy a secret into a finding. Weigh these attack classes first, as this estate's code carries them: identity and sessions (the Hub's OIDC client, the tournament's Steam sign-in, the finance and tracker auth modules); per-item authorization and ownership scope (the tracker's demo principal and scoped data access, the tournament's roles and admin guards); check-then-act races; rollback after partial failure; validation at trust boundaries (route handlers, the tracker's API schemas, the tournament's ingest); timezone logic; money in the finance copy (negative, zero and overflow amounts, precision loss); secrets handling; and the supply chain (manifests, the lockfile, images). Each finding cites file and line and states the required fix. Do not spawn subagents of your own.
 
-Read every skill file under the user's home directory, resolving `~` to `$HOME` or `%USERPROFILE%` first. Neither skill is invoked: `review-animations` is not model-invocable, and reading keeps both layers uniform.
+If the skill is unavailable, report that exact failure and stop. Return only the review result.
+"""
 
-If a surface changed, read `~/.claude/skills/apple-design/SKILL.md` and apply its sections 1 (response), 7 (spatial consistency), 14 (reduced motion), 15 (typography) and 16 (design foundations) to the changed lines. In this repository that means, concretely: tracking and leading come from the `--tr-*` and `--lh-*` roles per size rather than a literal; every `:hover` rule is gated on `@media (hover: hover)`, since touch is the primary user (NFR-5); reduced motion is a gentler equivalent, never a dropped affordance; and a label says what it points at.
+# One-shot route: no diff file is staged and no tests run, so each layer reads
+# the changed files in the current worktree instead.
 
-If motion is present, also read `~/.claude/skills/review-animations/SKILL.md` and `~/.claude/skills/review-animations/STANDARDS.md` and apply them exactly as written.
+[[workflow.oneshot_review_layers]]
+id = "ponytail-review"
+name = "Ponytail Review"
+instruction = """
+Launch a context-free subagent with this prompt:
 
-Report in one Before / After / Why findings table, then the tiered verdict ending in Block or Approve, citing `file:line`. Two house rules narrow both standards. First, a value or behaviour that this repository's design spec sets is a settled decision: name it and do not report it. The spec is `EXPERIENCE.md` § Motion, § Pointer and touch and § Work item, `RESTYLE-SPEC.md` § 1 States and `DESIGN.md` § Rules under `_bmad-output/planning-artifacts/ux-designs/ux-cuatro-portfolio-2026-08-15/`, and its settled decisions include no `:active` treatment, no bounce or overshoot, no gesture, no alpha ground or `backdrop-filter` outside `--c-scrim`, the published display and body faces rather than the system font, the disclosure's height tween as the one layout-property animation, and the published `--ease-exit` curve. The standing gaps are already recorded in `review-apple-design-2026-09-15.md` beside `EXPERIENCE.md`: report one only if this diff caused or widened it. Second, every proposed fix must reuse the repository's motion tokens (`--dur-micro`, `--dur-minor`, `--dur-major`, `--dur-exit`, `--ease-entrance`, `--ease-exit`, `--ease-toggle` in `contracts/tokens.css`), never introduce a literal, and never add a motion dependency. Design and motion only; correctness, security and performance belong to the other layers.
+Invoke the `ponytail-review` skill and apply it to the change exactly as that skill specifies: one line per finding in its `L<line>: <tag> <what>. <replacement>.` format (or `<file>:L<line>: ...` across files), tags `delete:`, `stdlib:`, `native:`, `yagni:` and `shrink:` only, ending with `net: -<N> lines possible.` or `Lean already. Ship.` Over-engineering only; correctness, security and performance belong to the other layers.
 
-Diff under review:
+Review content: the changed files in the current worktree. Run `git status --short --untracked-files=all` and `git diff HEAD`, read each untracked file, and inspect them directly before reviewing.
 
-{diff_output}
+If the skill is unavailable, report that exact failure and stop. Return only the review result.
+"""
 
-If the skill files are unavailable, report that exact failure and stop. Return only the review result.
+[[workflow.oneshot_review_layers]]
+id = "ecc-verification-loop"
+name = "ECC Verification Loop"
+instruction = """
+Launch a context-free subagent with this prompt:
+
+Invoke the `verification-loop` skill and run its phases against the current worktree, substituting this repository's verified commands (AGENTS.md § Running and verifying) for the skill's generic ones, chosen by the workspaces the change touches. Always: types `corepack pnpm typecheck`, and tests `corepack pnpm test --run` (never without `--run`, which otherwise starts watch mode and never exits; the one-shot route runs no tests of its own, so run all of it here, about two minutes; if a suite that spawns WSL's bash fails a case after about 30 seconds with `WSL did not answer`, re-run those files alone with `--no-file-parallelism` before reporting it, DW-135). When the change touches `apps/hub/`, `contracts/` or `packages/`: build `corepack pnpm --filter hub build` (the root has no build script, DW-259). For each of `apps/finance/`, `apps/tracker/` and `apps/tournament/` the change touches: `corepack pnpm --filter <app> typecheck` and `corepack pnpm --filter <app> test`, where `<app>` is `finance`, `tracker` or `tournament`; the tracker's job suites need a Redis on `localhost:6379`, which this machine lacks, so name that limit rather than report it as a failure. When it touches `apps/tournament/worker/`: `go vet ./... && go test ./...` in that folder. The browser suite runs only inside the Playwright container, with the command AGENTS.md gives, never on this host: run it when the change touches the Hub's rendered output (`apps/hub/app/`, `apps/hub/components/`, `apps/hub/hooks/` or a `.css` file under `contracts/`), and otherwise report it as `N/A (no rendered surface in this change)`. There is no lint gate in this repository, so report Lint as `N/A (no lint command, see AGENTS.md)` rather than FAIL. Skip the coverage threshold and report the test totals instead. In the security scan, search with `git grep -l --untracked -E '<pattern>' -- . ':(exclude,glob)**/.env' ':(exclude,glob)**/.env.*'`, which covers files the change creates while the standard excludes keep `_bmad-output/private/` and `assets/` out, and report file names only, never the matching lines; never open a `.env` or `.env.*` file. There is no `src/`, so point the console.log check at the changed files under `apps/`. For the diff phase use the changed files in the current worktree (`git status --short --untracked-files=all` and `git diff HEAD`, untracked files included), not `git diff HEAD~1`. Produce the skill's VERIFICATION REPORT with real command output excerpts. Never report a PASS you did not observe.
+
+If the skill is unavailable, report that exact failure and stop. Return only the verification report.
+"""
+
+[[workflow.oneshot_review_layers]]
+id = "emil-review-animations"
+name = "Design Review"
+when = "The changed files in the current worktree touch a `.scss`, `.css` or `.tsx` file under `apps/` (test files, `__tests__/` and `tests/` excluded), a `.ts` file under `apps/hub/hooks/`, or a `.css` file under `contracts/`. Decide from `git status --short --untracked-files=all`."
+instruction = """
+Before launching, replace GUIDE_IDS in the prompt below with the modern-web-guidance guide ids recorded in the spec's Implementation Notes, comma separated, or with `none recorded`. Then launch a context-free subagent with this prompt:
+
+First decide what this layer applies to. Run `git status --short --untracked-files=all` and `git diff HEAD`, read each untracked file, and scan the added and changed lines for two things. Surface: a `.scss`, `.css` or `.tsx` file outside `__tests__/` and `tests/`. Motion: `transition`, `animat`, `@keyframes`, `transform`, `gsap`, `ScrollTrigger`, `lenis`, `--dur-`, `--ease-` or `useReduceMotion`, or in a Tailwind class `duration-`, `ease-`, `motion`, `active:` or `data-[state=`. If neither is present, return exactly `No UI surface in this diff. Design review skipped.` and stop.
+
+Read every skill file under the user's home directory, resolving `~` to `$HOME` or `%USERPROFILE%` first. No skill is invoked: `review-animations` is not model-invocable, and reading keeps the layers uniform. Never open a `.env` or `.env.*` file, or anything under `assets/` or `_bmad-output/private/`.
+
+If a surface changed, read `~/.claude/skills/apple-design/SKILL.md` and apply its sections 1 (response), 7 (spatial consistency), 14 (reduced motion), 15 (typography) and 16 (design foundations) to the changed lines: feedback on the press, enter and exit along the same path, reduced motion as a gentler equivalent rather than none, tracking and leading set per size from the contract's roles rather than one value for all, specific labels, and every `:hover` rule gated on `@media (hover: hover)`, since touch is the primary user (NFR-5). If the change touches the viewport meta tag, `100vh` or `dvh`, input font size, `touch-action`, overscroll or `safe-area-inset`, also read `~/.claude/skills/mobile-native/SKILL.md` and apply it.
+
+If motion is present, also read `~/.claude/skills/review-animations/SKILL.md` and `~/.claude/skills/review-animations/STANDARDS.md` and apply them exactly as written, except that the durations of the token contract in `contracts/tokens.css` win over their under-300ms default.
+
+Guides recorded for this change: GUIDE_IDS. For each id, read `.claude/skills/modern-web-guidance/guides/<topic>/<id>.md` in the repository (Glob `**/<id>.md` under that folder finds it) and check that the changed lines follow its pattern and its fallback. Never run the modern-web-guidance npm CLI, and paraphrase a guide rather than quote it.
+
+Report in one Before / After / Why findings table, then the tiered verdict ending in Block or Approve, citing `file:line`. Two house rules narrow every standard. First, a value or behaviour that this repository's design spec sets, or that a code comment documents as a deliberate tradeoff, is a settled decision: name it and do not report it. Before reporting, read the sections the change touches, under `_bmad-output/planning-artifacts/ux-designs/ux-cuatro-portfolio-2026-08-15/`: `EXPERIENCE.md` § Interaction Primitives and § Component Patterns: the redesigned Hub surfaces, `RESTYLE-SPEC.md` § The vocabulary, and `DESIGN.md` § Colors, § Typography and § Shapes, each with its rules; in `apps/tracker/`, `apps/tournament/` and `apps/finance/`, also `RESTYLE-SPEC.md` § The floor and § The ceiling and that application's entry in `ops/restyle-floor.md` where it has one. The standing gaps are recorded in `review-apple-design-2026-09-15.md` beside `EXPERIENCE.md`: report one only if this change caused or widened it. Second, every proposed fix must reuse the motion roles in `contracts/tokens.css` (`--dur-*` and `--ease-*`) or extend them, never introduce a literal, and never add a motion dependency. Design and motion only; correctness, security and performance belong to the other layers.
+
+If a skill file is unavailable, report that exact failure and stop. Return only the review result.
+"""
+
+[[workflow.oneshot_review_layers]]
+id = "security-audit"
+name = "Security Audit (Guidance mode)"
+when = "The changed files in the current worktree touch any of these, decided from `git status --short --untracked-files=all`: a `middleware.ts` or `proxy.ts` under `apps/`; `apps/hub/lib/oidc.ts` or `apps/hub/app/auth/`; under `apps/finance/`, `lib/auth.ts`, `lib/auth-client.ts`, `lib/api-auth.ts`, `lib/crypto.ts`, `lib/money.ts`, `lib/db.ts`, `lib/db/`, `lib/validators/`, `app/(auth)/`, `app/(app)/layout.tsx` or any `page.tsx` under `app/(app)/`; under `apps/tracker/`, `lib/auth.ts`, a `lib/demo-*.ts` module, `lib/scoped-db.ts`, `lib/db.ts`, `lib/db/`, `lib/redis.ts`, `lib/sentry-scrub.ts`, `lib/api/`, `app/(auth)/` or `app/admin/`; under `apps/tournament/`, `lib/auth/`, `lib/steam/`, `lib/admin/`, `lib/supabase/`, `lib/ingest.ts`, `app/auth/`, `supabase/migrations/`, `supabase/config.toml`, `worker/config/`, `worker/db/`, `worker/store/`, `worker/ingest/`, `worker/go.mod` or `worker/go.sum`; any `lib/env.ts` under `apps/`; any `route.ts` under `apps/*/app/`; any `prisma/` folder under `apps/`; `ops/postgres/`, `ops/traefik/`, `.github/workflows/`, `ops/deploy-remote.sh`, `ops/demo-reset.sh`, `ops/s3-object.sh`, `ops/provider-swap.sh`, or any `ops/*-backup.sh` or `ops/*-restore-verify.sh`; or a dependency or build manifest: any `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, any `next.config.*` or `Dockerfile`, or a compose file (`docker-compose.yml`, `apps/finance/docker-compose.yml`, `ops/postgres/compose.yml`, `ops/traefik/compose.yml`)."
+instruction = """
+Launch a context-free subagent with this prompt:
+
+Invoke the `security-audit` skill in Guidance mode only, for a focused review of the changed files in the current worktree. Run `git status --short --untracked-files=all` and `git diff HEAD`, read each untracked file, and inspect them directly before reviewing. Guidance mode here means static review: read the source, and never run target code, never build a sandbox or container, and never change HOME, environment variables or the user profile. Run no six-phase audit, create no output directory and write no artifacts; a lead that would need execution stays `needs_validation`. Never open a `.env` or `.env.*` file (`.env.example` included) or anything under `assets/` or `_bmad-output/private/`, and never copy a secret into a finding. Weigh these attack classes first, as this estate's code carries them: identity and sessions (the Hub's OIDC client, the tournament's Steam sign-in, the finance and tracker auth modules); per-item authorization and ownership scope (the tracker's demo principal and scoped data access, the tournament's roles and admin guards); check-then-act races; rollback after partial failure; validation at trust boundaries (route handlers, the tracker's API schemas, the tournament's ingest); timezone logic; money in the finance copy (negative, zero and overflow amounts, precision loss); secrets handling; and the supply chain (manifests, the lockfile, images). Each finding cites file and line and states the required fix. Do not spawn subagents of your own.
+
+If the skill is unavailable, report that exact failure and stop. Return only the review result.
 """
