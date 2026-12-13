@@ -1,4 +1,4 @@
-packages:
+﻿packages:
   - 'apps/*'
   - 'packages/*'
 
@@ -40,6 +40,17 @@ overrides:
   # takes. Both hand `deepmerge` to `c12` as the merger for the loaded config. Drop this when the tracker
   # moves to Prisma 7.
   '@prisma/config@6>deepmerge-ts': 8.0.2
+  # Both Sentry bundler packages pin `glob` 13.0.7 exactly, and that glob declares `minimatch`
+  # ^10.2.2, whose line carries the globparts DoS (GHSA-g3hv-75wg-m249) and the escape() bug
+  # (GHSA-c859-jr93-m5j4). glob 14.0.9 declares `minimatch` ^11.0.8, so bumping glob clears both
+  # its own ignore-pattern advisories (GHSA-c6wh-w8c3-cv3g, GHSA-qxr8-q827-836c) and the minimatch
+  # pair without forcing any package past a range it declares. The tracker reaches glob down two
+  # chains, `@sentry/nextjs>@sentry/bundler-plugin-core` and
+  # `@sentry/nextjs>@sentry/webpack-plugin>@sentry/bundler-plugins`, so both need the selector.
+  # The remaining glob 13.0.7 copies are dev only (Storybook's docgen plugin). Drop both when
+  # @sentry/nextjs 11 arrives, which carries glob 14 itself.
+  '@sentry/bundler-plugin-core>glob': 14.0.9
+  '@sentry/bundler-plugins>glob': 14.0.9
 
 # `@hookform/resolvers` imports `zod` without declaring it, so it resolved whichever `zod` pnpm hoisted,
 # and finance's typecheck turned on that order (DW-272). Declared as a peer, it resolves finance's own.
