@@ -732,6 +732,155 @@ Rollbacks R1 and R2 were not needed and not run, so R2's dump of the estate `uma
 kept until Story 4.11. `anchor-db` and Caddy's `analytics.cuatro.dev` block remain, unreached, until Story
 4.11.
 
+### Later rollouts
+
+**Written 2026-12-18 (re-entry step 3b, U1) for 3.5.1 and every later release. Not rehearsed:** the
+blocks below ran on the workstation against stand-ins for `docker` and `git`, and step 2's `config` reads
+ran on Docker Compose 5.8.1 against a scratch copy of `docker-compose.yml`; what the engine, Umami and the
+box print is untested. Steps 4 and 5 follow § The sequence's steps 9 and 10, which ran (§ Umami move run,
+2026-09-30). A release reaches the box as one commit that moves both image lines in
+`docker-compose.yml`, then this section, run by hand once `main` carries that commit, since the Deploy
+rolls `anchor-app` alone. It is a recreate, not a `docker rollout`: `up -d --wait anchor-umami` is what
+the box has run for this service, and beacons sent while it restarts are lost (50 seconds at the move).
+From that commit's merge until step 5, nothing runs `up` for `anchor-umami`: a plain `$C up -d` would
+start the new release before its migration (AD-23).
+
+**The first release reading, 3.5.1's**, taken in Umami's source at v3.4.0 and v3.5.1 on 2026-12-18, of the
+kind step 7 records for each later release: migration `27_add_error_tracking` only adds three tables;
+startup refuses an empty or placeholder `APP_SECRET`; and two-factor needs `TWO_FACTOR_ENCRYPTION_KEY` to
+hold 64 hex digits, after which an enrolled account is asked for a code at every sign-in.
+
+**Preconditions**:
+
+- `main` carries the commit that moves the pin, and its Deploy ran, so the box's checkout names the new
+  release (step 2 reads it).
+- The release was read before that commit, as above: its new migrations only add (§ Migration
+  discipline, item 2), since the previous release serves the new schema between steps 4 and 5 and again
+  after the rollback; it still pools node-postgres's default of ten (§ The budget); and any variable it
+  newly requires is passed by that commit in the service's `environment:` list, since the service reads
+  no `env_file`, set in `.env.production`, and counted by name in step 2, as the key is.
+- The Operator is at hand for step 6, with the admin password and an authenticator app.
+
+On the box as `deploy`, from a file, never piped into `ssh` (`up` would read the rest of a piped script as
+its input). Steps 1 to 5 run as one file or one file each, and every file starts with these lines, the
+first of which every stop below relies on:
+
+```bash
+set -euo pipefail
+cd /home/deploy/cuatro-portfolio
+export HUB_TAG="$(git rev-parse HEAD)"
+C='docker compose --env-file .env.production'
+NEW="$($C config --images anchor-umami)"
+W=/home/deploy/umami-rollout
+```
+
+1. **Give the server its two-factor key**, generated on the box and never printed, once:
+   ```bash
+   if grep -q '^UMAMI_TWO_FACTOR_ENCRYPTION_KEY=' .env.production; then echo 'already set'; else
+     K="$(openssl rand -hex 32)"; { echo; echo "UMAMI_TWO_FACTOR_ENCRYPTION_KEY=$K"; } >> .env.production; unset K
+   fi
+   grep -c '^UMAMI_TWO_FACTOR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env.production
+   ```
+   Nothing the first time and `already set` after it, then `1`. The leading `echo` keeps the line its own
+   if the file ends without a newline; `openssl` made the estate's passwords on this box (§ Placement run,
+   2026-09-30). Then the Operator files a copy in the password manager by hand, from a read-only view
+   (`nano -v .env.production`) with the value selected in the terminal, never through a command that
+   prints it. Never replace or remove the line once anyone has enrolled: each enrolled secret is encrypted
+   with it, so a lost key strands every enrollment.
+2. **Read what the rollout stands on, and write its rollback.** The file stops at the first check that
+   fails, before anything changes:
+   ```bash
+   D="($(date -u +%F)|$(date -u -d yesterday +%F))"
+   tail -n 1 /home/deploy/backups/estate-postgres/backup.log | sed -E 's/ (tables|rows|bytes)=[^ ]*//g' | grep -E "^postgres-backup ts=${D}T.* exit=0$"
+   echo "$NEW"; grep -cxF "    image: $NEW" docker-compose.yml
+   S="$($C ps -q anchor-umami)"; OLD="$(docker inspect -f '{{.Config.Image}}' "$S")"
+   docker inspect -f '{{.State.Status}} {{.State.Health.Status}}' "$S" | grep -x 'running healthy'
+   [ "$OLD" != "$NEW" ] || { echo "anchor-umami already runs $NEW"; exit 1; }
+   grep -c '^UMAMI_APP_SECRET=.' .env.production
+   grep -c '^UMAMI_TWO_FACTOR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env.production
+   install -d -m 700 "$W"; printf 'services:\n  anchor-umami:\n    image: %s\n' "$OLD" > "$W/rollback.yml"
+   $C -f docker-compose.yml -f "$W/rollback.yml" config --images anchor-umami
+   uptime
+   ```
+   The last night's line of `ops/postgres-backup.md`'s dump, its counts left out as `ops/tracker-cutover.md`
+   § What the tracker runs, read 2026-12-18 reads it, its `ts=` today's or yesterday's UTC date and ending
+   `exit=0`; the new reference and `2`, one per service; `running healthy`; `1` and `1`, `UMAMI_APP_SECRET`
+   and the key by count, so no value is printed, and a `1` from each count line a later release adds beside
+   the key's, one per variable it newly requires; the reference the rollback runs, the running server's;
+   the load average. A `0` for `UMAMI_APP_SECRET` stops
+   the file, since the release refuses an empty or placeholder value at startup: the Operator sets the
+   value by hand in an editor (one from `openssl rand -hex 32`), which signs every session out once, and
+   runs the file again.
+3. **Pull ahead of the window**: `$C pull anchor-umami`, which reports `anchor-umami` pulled. The
+   migration runs the same reference.
+4. **Migrate, before the server starts** (AD-23): `$C --profile migrate run --rm anchor-umami-migrate`.
+   For 3.5.1 it applies `27_add_error_tracking` and ends `All migrations have been successfully
+   applied.`; a release with no migration prints `No pending migrations to apply.` A failure stops the
+   file here with the previous release still serving: bring the error back before anything else.
+5. **Recreate the server, and verify it.** Analytics is dark from compose's `Recreate` to its `Healthy`:
+   ```bash
+   $C up -d --wait --wait-timeout 300 anchor-umami
+   date -u +%FT%TZ | tee "$W/ROLLED"
+   S="$($C ps -q anchor-umami)"
+   docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' "$S" | grep -xF "$NEW healthy"
+   docker logs "$S" 2>&1 | grep -ci migrat || true
+   docker logs "$S" 2>&1 | grep -c 'Database connection successful'
+   docker exec "$S" curl -fsS http://127.0.0.1:3000/api/heartbeat; echo
+   docker exec "$S" node -e 'console.log((process.env.TWO_FACTOR_ENCRYPTION_KEY || "").length)'
+   docker exec postgres-estate-postgres-1 psql -U umami -d umami -Atc "select max(migration_name) from _prisma_migrations"
+   uptime
+   ```
+   `Healthy`; the time, kept as `ROLLED`; the new reference and `healthy`; `0`, no migration on boot; `1`,
+   the boot reached its database (`check-db.js` prints that line once it does, and exits the boot when it
+   cannot); `{"ok":true}`; `64`, the key's length and never its value; the last migration (for 3.5.1,
+   `27_add_error_tracking`); the load average. A failure from here on, the 300 seconds of `--wait-timeout`
+   running out included, is the rollback below.
+6. **The Operator, in a browser**, first confirming that the key's copy from step 1 is filed in the
+   password manager. Sign in at `https://analytics.cuatro.dev` and see the history back to 2026-08-17; if
+   Umami asks for a new password, set one and file it in the password manager. Sign out and in again: a
+   wrong code is refused and the authenticator's right one accepted. If the account is not enrolled,
+   enroll it in Settings, Security, file the backup codes in the password manager, never on the box or in
+   this repository, and repeat that check; if no code is asked after enrollment, stop and bring it back. A
+   lost authenticator signs in with a backup code; a lost key comes back from the password manager into
+   `.env.production` before the server next starts. Then load `https://cuatro.dev` in a private window and
+   scroll to the Suite Directory. On the box, after the lines above:
+   ```bash
+   docker exec postgres-estate-postgres-1 psql -U umami -d umami -Atc "select event_type||' '||count(*) from website_event where created_at > '$(cat "$W/ROLLED")' group by event_type order by 1"
+   uptime
+   ```
+   A `1` line and a `2` line, each counting one or more: the fresh page view and its `suite-reach` reached
+   the new server. Then the load average.
+7. **Record** under an "Umami rollout run" heading with the date, after this section: the release's
+   reading, as 3.5.1's above; `main`'s full sha and its Deploy run, naming each workflow read on that sha;
+   `OLD`, `NEW` and `ROLLED`; each step's output as printed; that the sign-in worked, the second factor
+   held (or was enrolled this run) and the key's copy is filed, never a code or a backup code; step 6's
+   counts; and each `uptime`. A password prompt is reported to the orchestrating session for the private
+   findings file, never written here. Then dated amendments: the release and digest in
+   `ops/routing-inventory.md` § Every hostname in the zone (the `analytics.cuatro.dev` row) and § Image
+   identity, and in `ops/estate.md` § Disposition of every application (Umami's paragraph); the release's
+   reading in § The budget's `umami` row and § Migration discipline item 3 here, which still name
+   3.4.0's; a row for the key in `ops/routing-inventory.md` § Live credentials, naming where it lives
+   (`.env.production` and the password manager); and in `ops/postgres-backup.md` § Restoring for real,
+   that a restored `umami` needs the same key for its enrolled accounts.
+
+**Rollback**, from step 5 on; before it the previous release still serves, and a migration that ran
+stays, since it only added. After the lines above:
+
+```bash
+$C -f docker-compose.yml -f "$W/rollback.yml" up -d --wait --wait-timeout 300 anchor-umami
+S="$($C ps -q anchor-umami)"
+docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' "$S"
+docker exec "$S" curl -fsS http://127.0.0.1:3000/api/heartbeat; echo
+docker exec "$S" node -e 'console.log((process.env.TWO_FACTOR_ENCRYPTION_KEY || "").length)'
+```
+
+`Healthy`; the reference step 2 wrote into the override, and `healthy`; `{"ok":true}`; `64`. The override
+changes the image alone, so the server keeps its environment, the two-factor key included, which 3.4.0
+reads too. If the override's `up` fails, stop: write nothing to `umami`, keep `$W`, and bring the error
+back. Until the retry, every `up` of `anchor-umami` runs through the override: a plain `$C up` moves it
+forward again. Never `down -v`, `dropdb` or a write against `umami`; the retry's step 4 prints
+`No pending migrations to apply.` Record the rollback as step 7 does.
+
 ## Rollback, whole
 
 Before any consumer moved: `$P down -v; rm -f ops/postgres/.env`. The box is as it was. After one has

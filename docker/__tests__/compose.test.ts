@@ -181,13 +181,16 @@ describe("the Hub's healthcheck probe, run (DW-262)", () => {
 // the migration is its own one-off under the `migrate` profile, from the same image (AD-23, DW-302). Both
 // reach database and role `umami` at `estate-postgres` and never `anchor-db`, the store Umami left, whose
 // declaration Story 9-20 removed. The server's healthcheck lets the move's `up` report healthy and a rollout roll it
-// (AD-8, DW-179).
+// (AD-8, DW-179). The server is passed APP_SECRET, which 3.5.1 needs to start, and the two-factor key,
+// defaulted for UMAMI_DB_PASSWORD's reason, since Umami offers two-factor only with it (re-entry step 3b, U1).
 describe('the Umami services', () => {
   const PINNED = /^ {4}image: (ghcr\.io\/umami-software\/umami:\d+\.\d+\.\d+@sha256:[0-9a-f]{64})$/m;
   const DATABASE = '      - DATABASE_URL=postgresql://umami:${UMAMI_DB_PASSWORD-}@estate-postgres:5432/umami';
+  const SECRET = '      - APP_SECRET=${UMAMI_APP_SECRET}';
+  const KEY = '      - TWO_FACTOR_ENCRYPTION_KEY=${UMAMI_TWO_FACTOR_ENCRYPTION_KEY-}';
   const MIGRATE = "    command: ['node', 'node_modules/prisma/build/index.js', 'migrate', 'deploy']";
 
-  /** Why Umami's two services would not run pinned, migrate discretely and reach the estate database. */
+  /** Why Umami's two services would not run pinned, migrate discretely, pass the secret and key and reach the estate database. */
   const umamiFaults = (text: string): string[] => {
     const service = (name: string): string => parts(text, 2).find((part) => part.startsWith(`  ${name}:\n`)) ?? '';
     const server = service('anchor-umami');
@@ -199,6 +202,8 @@ describe('the Umami services', () => {
     if (migrate === '') return [...faults, 'no anchor-umami-migrate service'];
     if (PINNED.exec(migrate)?.[1] !== image) faults.push("the migration does not run the server's pinned image");
     if (!server.split('\n').includes('      - SKIP_DB_MIGRATION=1')) faults.push('the server migrates on boot');
+    if (!server.split('\n').includes(SECRET)) faults.push('the server is not passed the app secret');
+    if (!server.split('\n').includes(KEY)) faults.push('the server is not passed the two-factor key');
     const lines = migrate.split('\n');
     if (!lines.includes('    profiles: [migrate]') || !lines.includes(MIGRATE) || !lines.includes("    restart: 'no'"))
       faults.push('the migration is not a one-off prisma migrate deploy under the migrate profile');
@@ -213,7 +218,7 @@ describe('the Umami services', () => {
     return faults;
   };
 
-  it('pins an exact release and digest, migrates as a one-off from it, and reaches umami at estate-postgres', () => {
+  it('pins an exact release and digest, migrates as a one-off from it, passes the app secret and the two-factor key, and reaches umami at estate-postgres', () => {
     expect(umamiFaults(compose)).toEqual([]);
   });
 
@@ -222,9 +227,9 @@ describe('the Umami services', () => {
     expect(networks).toMatch(/^ {2}estate-postgres:\n {4}external: true$/m);
   });
 
-  it('names a floating tag, a boot migration, a missing one-off, the old database and a missing healthcheck', () => {
+  it('names a floating tag, a boot migration, a missing app secret or two-factor key, a missing one-off, the old database and a missing healthcheck', () => {
     const image = /^( {4}image: ghcr\.io\/umami-software\/umami:)\S+$/m;
-    for (const floating of ['postgresql-latest', '3.4.0', '3', 'latest@sha256:0']) {
+    for (const floating of ['postgresql-latest', '3.5.1', '3', 'latest@sha256:0']) {
       expect(umamiFaults(compose.replace(image, `$1${floating}`))[0], floating).toBe(
         'the server image is not an exact release and digest'
       );
@@ -234,6 +239,8 @@ describe('the Umami services', () => {
       "the migration does not run the server's pinned image",
     ]);
     expect(umamiFaults(compose.replace('      - SKIP_DB_MIGRATION=1\n', ''))).toEqual(['the server migrates on boot']);
+    expect(umamiFaults(compose.replace(`${SECRET}\n`, ''))).toEqual(['the server is not passed the app secret']);
+    expect(umamiFaults(compose.replace(`${KEY}\n`, ''))).toEqual(['the server is not passed the two-factor key']);
     expect(umamiFaults(compose.replace('  anchor-umami-migrate:', '  anchor-umami-migrated:'))).toEqual([
       'no anchor-umami-migrate service',
     ]);
