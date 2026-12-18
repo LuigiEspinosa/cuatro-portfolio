@@ -227,7 +227,7 @@ describe('ops/postgres-backup.sh', () => {
     const { started, removed } = scratch(box);
     expect(started).toHaveLength(1);
     expect(removed).toEqual(started);
-    expect(logLines(box).find((line) => line.startsWith('run --detach'))).toMatch(/--network none .*postgres:18\.6-trixie$/);
+    expect(logLines(box).find((line) => line.startsWith('run --detach'))).toMatch(/--network none .*postgres:18\.7-trixie$/);
   });
 
   it('without the env file writes and verifies the local dumps, prunes, and exits 75', () => {
@@ -402,7 +402,7 @@ describe('the scripts as committed', () => {
 
   it('restores on the instance\'s own image, and pins restic exact', () => {
     const image = /^ {4}image: (\S+)$/m.exec(COMPOSE)?.[1];
-    expect(image).toBe('postgres:18.6-trixie');
+    expect(image).toBe('postgres:18.7-trixie');
     expect(readFileSync(VERIFY, 'utf8')).toContain(`IMAGE='${image}'`);
     expect(readFileSync(BACKUP, 'utf8')).toContain("RESTIC_IMAGE='restic/restic:0.19.1'");
   });

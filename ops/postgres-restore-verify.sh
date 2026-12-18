@@ -27,7 +27,7 @@ PATH="${PATH}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export PATH
 
 # The instance's image (`ops/postgres/compose.yml`), so the restore runs on the major that wrote the dump.
-IMAGE='postgres:18.6-trixie'
+IMAGE='postgres:18.7-trixie'
 SCRATCH="postgres-restore-verify-$$"
 
 COUNTS_SQL="SELECT table_schema || '.' || table_name, (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema') AND table_type = 'BASE TABLE' ORDER BY 1"
