@@ -385,7 +385,7 @@ Caddy on 443; the rule ids are in that runbook's hostname table. The DNS column 
 | `www.cuatro.dev` | `177.7.52.248` | A, proxied | **Cloudflare edge** | `traefik-ingress-1` on 443 | 301 to the apex (308 to methods other than GET), router `www`. No application behind it | none. Traefik answers from the `www-to-apex` middleware | n/a |
 | `analytics.cuatro.dev` | `177.7.52.248` | A, proxied | **Cloudflare edge** | `traefik-ingress-1` on 443 | Umami 3.4.0, router `analytics` | `cuatro-portfolio-anchor-umami-1`, alias `anchor-umami` | 3000 |
 | `cs-tracker.cuatro.dev` | `177.7.52.248` | A + AAAA, both proxied | **Cloudflare edge** | `traefik-ingress-1` on 443 | `cs-tracker` (Phoenix / Elixir), router `cs-tracker` with `forwarded-proto-https` | `cs-tracker-app-2`, alias `app` | 4000 |
-| `tracker.cuatro.dev` | `177.7.52.248` | A + AAAA, both proxied | **Cloudflare edge** | `traefik-ingress-1` on 443 | `cuatro-tracker`, merged as `apps/tracker`, router `cuatro-tracker` | `cuatro-portfolio-tracker-2`, alias `cuatro-app` | 3000 |
+| `tracker.cuatro.dev` | `177.7.52.248` | A + AAAA, both proxied | **Cloudflare edge** | `traefik-ingress-1` on 443 | `cuatro-tracker`, merged as `apps/tracker`, router `cuatro-tracker` | `cuatro-portfolio-tracker-2`, alias `cuatro-app`. **Amended 2026-12-18:** `cuatro-portfolio-tracker-7`. No alias was re-read, but the public GETs through Traefik's `cuatro-app` upstream answered, and the tracker's `/api/health` uptime matches `cuatro-portfolio-tracker-7`'s start | 3000 |
 | `library.cuatro.dev` | `177.7.52.248` | A + AAAA, both proxied | **Cloudflare edge** | `traefik-ingress-1` on 443 | `digital-library`, split by path, routers `digital-library` and `digital-library-api` | `digital-library-api-1` (alias `library-api`) for `/api/*` and `/files/*`; `digital-library-web-1` (alias `library-web`) for everything else | 4000, 3000 |
 | `wheel.cuatro.dev` | `177.7.52.248` | A, proxied | **Cloudflare edge** | `traefik-ingress-1` on 443 | `list-wheel`, static files behind the container's own Caddy, router `list-wheel` | `list-wheel-list-wheel-1`, alias `list-wheel` | 80 |
 | `tournament.cuatro.dev` | `177.7.52.248` | A, proxied | **Cloudflare edge** | `traefik-ingress-1` on 443; on 8443 by Origin Rule `24428c40a067407983ee72b4abf32016` from 05:03:24Z until that rule's deletion at 05:30:12Z | `cs-tournament`, the Next.js server, router `cs-tournament` | `cuatro-portfolio-tournament-1`, alias `tournament` | 3000 |
@@ -1248,6 +1248,13 @@ it (DW-300). The `traefik` project runs
 `digital-library-web-1`, `list-wheel-list-wheel-1`, `postgres-estate-postgres-1` and `traefik-ingress-1`.
 What follows keeps the dates it carries.
 
+**Amended 2026-12-18 (re-entry step 3a, U0), read-only on the box at 08:14:16Z:** in that list the tracker's server
+is now `cuatro-portfolio-tracker-7`, and `cuatro-portfolio-tracker-worker-1`, `cuatro-portfolio-tournament-1` and
+`cuatro-portfolio-tournament-worker-1` keep their names. Readings in `ops/tracker-cutover.md` § What the tracker
+runs, read 2026-12-18 and `ops/tournament-placement.md` § What the tournament runs, read 2026-12-18. The Hub's
+container was read too and is recorded in `ops/tracker-cutover.md` § What the tracker runs, read 2026-12-18; the
+rest of the list was not re-read.
+
 Four compose projects, sixteen containers, fourteen running. **Observed 2026-08-24 with
 `docker compose ls --all`, `docker ps -a` and `docker inspect`.** This is the half Story 1-21
 did not gather. **Five projects from 2026-09-13T17:31:32Z**, when Story 2-25 placed
@@ -1292,6 +1299,11 @@ evening, and `tracker.cuatro.dev` is served by the Anchor project's `cuatro-port
 their volumes, and `~/cuatro-redeploy.sh` is retired. The override's and the redeploy script's text
 are recorded in `ops/tracker-cutover.md` § Cutover run (DW-274). What follows describes the state
 observed 2026-08-24.
+
+**Amended 2026-12-18 (re-entry step 3a, U0), read-only on the box at 08:14:16Z:** the tracker is served by the
+Anchor project's `cuatro-portfolio-tracker-7` and `cuatro-portfolio-tracker-worker-1`, both on
+`ghcr.io/luigiespinosa/tracker:8227cdc...`. This project's own containers were not re-read. Readings in
+`ops/tracker-cutover.md` § What the tracker runs, read 2026-12-18.
 
 | Container | Image | Runs | Restart | Health | Ports | Aliases | Volumes |
 |---|---|---|---|---|---|---|---|
@@ -1451,6 +1463,20 @@ since 22:57:25Z, pinned by digest in `docker-compose.yml`, where the row above h
 (`postgres-estate-postgres-1`, `postgres:18.6-trixie`). `cuatro-portfolio-anchor-db-1` keeps Umami's old
 store, unreached, until Story 4.11. Readings in `ops/postgres.md` § Umami move run, 2026-09-30.
 
+**Amended 2026-12-18 (re-entry step 3a, U0): an image the box pulled from GHCR has its pushed digest as its
+id.** Read-only on the box at 08:14:16Z, Docker 29.6.2: the image ids of `cuatro-portfolio-tracker-7` and
+`cuatro-portfolio-tracker-worker-1` (`sha256:c3c49ed1782f...`), `cuatro-portfolio-tournament-1`
+(`sha256:44d07d83d4ea...`) and `cuatro-portfolio-tournament-worker-1` (`sha256:b2441a4d48e5...`) equal in full the
+digests the `docker push` lines printed in `Image (tracker)` run 48467648631 and `Image (tournament)` run
+48467648464, both `push` on `main` at `8227cdcd18f7d687a26bdcf520e2d12a7f0e29cd`, success. So for an image pulled
+from GHCR the id read here is its registry digest, and "A rebuild that wants a real registry digest has to read it
+from the registry, not from this box" does not hold for such an image: a container's image id, compared in full
+with the digest a run pushed, proves what it runs without a pull. The daemon's image store, which decides whether
+an image id is a registry digest (read with `docker info`), was not read, so it is open whether the 2026-08-24
+reading above was already wrong for pulled images or the daemon has changed since. `RepoDigests` was not re-read,
+and neither was any image pulled from another registry. The full values are in `ops/tracker-cutover.md` § What the tracker runs, read
+2026-12-18 and `ops/tournament-placement.md` § What the tournament runs, read 2026-12-18.
+
 #### `cs-tracker:latest` is built on the box, and the estate-wide claim is now exact
 
 The record previously left `cs-tracker:latest` "ambiguous". It is not ambiguous. The intended
@@ -1553,6 +1579,11 @@ and each container's aliases on it, read-only; **revised 2026-10-01 to the end s
 Each container also answers to its own name. Before the run the network also held `traefik-traefik-1`
 (`traefik`, the 8443 ingress), `cs-tracker-caddy-1` (`caddy`, the 80 and 443 ingress) and `cs-tracker-db-1`
 (`db`, the old `cs-tracker` store). No alias collides: one `app` since 2026-09-29, below.
+
+**Amended 2026-12-18 (re-entry step 3a, U0), read-only on the box at 08:14:16Z:** the tracker's container is now
+`cuatro-portfolio-tracker-7`. No network or alias was re-read, but the public GETs through Traefik's `cuatro-app`
+upstream answered, and the tracker's `/api/health` uptime matches `cuatro-portfolio-tracker-7`'s start
+(`ops/tracker-cutover.md` § What the tracker runs, read 2026-12-18).
 
 #### As observed 2026-08-24, and the name collision that ended 2026-09-29
 

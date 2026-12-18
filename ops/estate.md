@@ -586,6 +586,11 @@ GHCR, reaching the old project's `postgres`, `redis` and `qbittorrent` over `cua
 retired. The probe across the switch answered 200 on every request. The section below describes the
 state before that evening.
 
+**Amended 2026-12-18 (re-entry step 3a, U0):** read-only on the box at 08:14:16Z, `tracker.cuatro.dev` is served
+by `cuatro-portfolio-tracker-7` and its worker `cuatro-portfolio-tracker-worker-1`, both from
+`ghcr.io/luigiespinosa/tracker:8227cdc...`, started on 2026-12-10. Nothing rolled. Readings in
+`ops/tracker-cutover.md` § What the tracker runs, read 2026-12-18.
+
 **Committed on `dev`, not live.** Unlike finance it is already placed and serving, so what changes on
 the box is a cutover the Operator runs, `ops/tracker-cutover.md`, not a placement: `ops/capacity-gate.yml`
 already holds `cuatro-tracker` (AD-9).
@@ -631,6 +636,11 @@ the Supabase project the Operator's `.env.local` named, which proved to be the d
 box at 00:54Z after a dump (`ops/tournament-placement.md` § Placement run, step 9), and the Operator's
 Steam sign-in then completed at 01:01:26Z with the `steamid64` and `role` claims bound, which is the
 identity proof. What follows describes the state before that evening.
+
+**Amended 2026-12-18 (re-entry step 3a, U0):** read-only on the box at 08:14:16Z,
+`cuatro-portfolio-tournament-1` and `cuatro-portfolio-tournament-worker-1` run
+`ghcr.io/luigiespinosa/tournament:8227cdc...` and `tournament-worker:8227cdc...`, started on 2026-12-10. Nothing
+rolled. Readings in `ops/tournament-placement.md` § What the tournament runs, read 2026-12-18.
 
 **Committed on `dev`, not live.** It reaches `main` at the Epic 3 merge, and even then nothing serves
 it: it has served nowhere since the Operator removed Vercel on 2026-09-24, and placing it is a new

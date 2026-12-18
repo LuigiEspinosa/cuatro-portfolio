@@ -385,6 +385,48 @@ tournament-backup ts=2026-10-01T03:45:06Z file=/home/deploy/backups/cs-tournamen
 Same shape as the first run's line: 19 tables, 31 rows, 477,822 bytes, nothing aged out yet. The
 restore proof was not re-run; the nightly job does not run it (§ Backup, The proof).
 
+## What the tournament runs, read 2026-12-18
+
+**Observed 2026-12-18 at 08:14:16Z on the box as `deploy`, read-only, with the Operator's approval**, in the
+same read as `ops/tracker-cutover.md` § What the tracker runs, read 2026-12-18, which records the box itself.
+Re-entry step 3a (U0, `spec-re-entry-3a-u0-tracker-tournament-rollout.md`) was to roll the tournament and its
+worker to the images `main` built at `a773c9f`. The read found both on `main`'s `8227cdc` images, which carry
+`a773c9f`, since 2026-12-10, and no `ops/` record holds the rollout that started them. On the Operator's ruling
+of the same day, recorded there, nothing rolled.
+
+| Service | Container | Started (UTC) | State | Image | Image id, equal in full to the digest pushed by |
+|---|---|---|---|---|---|
+| `tournament` | `cuatro-portfolio-tournament-1` | 2026-12-10T03:57:38Z | running, healthy | `ghcr.io/luigiespinosa/tournament:8227cdcd18f7d687a26bdcf520e2d12a7f0e29cd` | `sha256:44d07d83d4ea4b7a82f31c5b990975e461b6d6c5fb2397bb2c23cd56f8d5afa8`, `Image (tournament)` run 48467648464, job `tournament` |
+| `tournament-worker` | `cuatro-portfolio-tournament-worker-1` | 2026-12-10T03:57:38Z | running, healthy | `ghcr.io/luigiespinosa/tournament-worker:8227cdcd18f7d687a26bdcf520e2d12a7f0e29cd` | `sha256:b2441a4d48e5810674318c61783db3c0f9fb9f6e7c1fa6ffcb72b91e5bbdb4fd`, `Image (tournament)` run 48467648464, job `tournament-worker` |
+
+Read with `docker ps` and `docker inspect` (image id, state, health and start); the `cuatro-portfolio` project held no stopped
+tracker or tournament container. The listing and the read's commands are in `ops/tracker-cutover.md` § What the tracker
+runs, read 2026-12-18. `Image (tournament)` run 48467648464 ran on `push` to `main` at
+`8227cdcd18f7d687a26bdcf520e2d12a7f0e29cd`, PR #105's merge at 2026-12-10T03:52:15Z, with conclusion success;
+each digest is its job's `docker push` line, and `ops/routing-inventory.md` § Image identity, amended 2026-12-18,
+is where to read why an image id can be compared with a pushed digest.
+
+- **What `8227cdc` carries for the tournament**, from git: next 16.4.5, as `a773c9f` does, and the worker's Go
+  1.26.11 (`12f6637`) and `golang.org/x/text` 0.41.0 (`0643efe`), among PR #105's dependency updates; there are
+  others, not listed here. No migration under
+  `apps/tournament/supabase/migrations` after `3f8a12e`. `d2b7bf9`, `main`'s head, adds only a `glob` override
+  under the tracker's Sentry bundler plugins.
+- **At `a773c9f`**, `Image (tournament)` run 44801282369 (`push` on `main` at
+  `a773c9fb332a1e2f2a0d4f323fe9ad52caa0f09f`, success) pushed `tournament`
+  `sha256:37583ceaadbfbc67897df58bf97d5e9b2586ff213fba32f8013f09bb7af76581` and `tournament-worker`
+  `sha256:22bb47e61dddd01fc9b79702c488fe34ea96682c2866b90f182e1a1bdd0db90d`. The box holds both, ids
+  `37583ceaadbf` and `22bb47e61ddd`, with the `3f8a12e` images (`ops/tracker-cutover.md` lists the ids under
+  Older images on the box).
+- **The box's `docker-compose.yml`** counts `HOSTNAME=0.0.0.0` twice, the count action 8 read (DW-363). The box's
+  checkout is `d2b7bf9` with no changed path, and that commit's `docker-compose.yml` holds the two: the
+  `tournament` service's environment line and a comment in `anchor-umami`'s healthcheck.
+- **From the workstation**, at 08:08:36Z and 08:26:18Z, alike: `https://tournament.cuatro.dev/` 200 and
+  `/api/health` 200 `{"status":"ok"}`.
+- **UptimeRobot**, read only at about 08:10Z and 08:27Z: monitor 804128109 (`tournament.cuatro.dev /api/health`)
+  UP for 61 days 19 hours, so the 2026-12-10 rollout raised no incident.
+
+Not run, since nothing rolled: a migration, a rollout, a probe from Traefik.
+
 ## Pending Operator actions
 
 | # | Action | Note | Completed (UTC) |
