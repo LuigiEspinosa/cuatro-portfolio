@@ -806,7 +806,8 @@ and no public router reaches the service, whichever way the switch below is set.
   session serves up to eight hours (DW-330). The dashboard is not an application, so FR-22 does not bind it.
 - **Break-glass.** If the issuer is down or refuses the client, the dashboard cannot be reached while
   switched on. Delete the `DASHBOARD_FORWARD_AUTH` line from `ops/traefik/.env` and recreate the ingress as
-  FA4 does: basic auth is back, as the rehearsal's phase D shows.
+  FA4 does: basic auth is back, as the rehearsal's phase D shows. While a merged pin has not reached the box, or
+  after a rollback, that `up` goes through the override, `ops/traefik-cutover.md` § Later releases.
 
 **The component (Constitution rule 19).** `quay.io/oauth2-proxy/oauth2-proxy:v7.15.5`, pinned by its
 multi-platform index digest `sha256:8498b0d0ef0a7b29686414000a08aee467f02d0299c9ed1e006a8f33fc017916` (read
@@ -819,6 +820,8 @@ cookie secret empty). **What it stores: nothing on disk and nothing server-side.
 default cookie store, so the session is an encrypted cookie in the Owner's browser, sealed with
 `TRAEFIK_FORWARD_AUTH_COOKIE_SECRET`. It holds the client secret and that cookie secret in its environment
 and calls only the issuer. Its version is not on AD-22's refresh list (FA6, DW-329).
+
+**Later releases** (added 2026-12-18): a new oauth2-proxy pin reaches the box by `ops/traefik-cutover.md` § Later releases.
 
 **Capacity (AD-9).** Not a placement: `ops/capacity-gate.yml` lists applications, and its header names Umami
 and Postgres as infrastructure rather than Estate applications; this service belongs to the Traefik stack, is

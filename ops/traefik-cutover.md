@@ -957,6 +957,233 @@ Once a later story has moved a hostname, delete its Origin Rule first, then the 
   added or edited. Pending action 3 asks the Operator to confirm that reading or overrule it (the
   overrule would be a DNS record for the scratch host and a paid certificate monitor on it).
 
+## Later releases
+
+**Written 2026-12-18 and amended 2026-12-20 (re-entry step 3b, U4) for Traefik v3.7.23 and oauth2-proxy
+v7.15.6, and every later patch of their two lines. Not rehearsed:** the blocks below ran only on the
+workstation, against stand-ins for `docker`, `curl`, `openssl`, `git`, `install` and `uptime`, the load average
+and a scratch copy of the checkout's files they read: through to the end, through the rollback after a failure
+in step 3 and in step 4, and with a failure planted at each check of steps 1 to 4, each of which stopped the
+file at that check, step 1's before any pull or recreate. What Docker, Traefik, oauth2-proxy and the box print
+is untested. A release reaches the box as one commit that moves an image line in `ops/traefik/compose.yml`,
+oauth2-proxy's by tag and index digest with the pin `ops/__tests__/traefik-config.test.ts` holds on it, then
+this section, run by hand once `main` carries that commit, since no deploy starts this stack. From that
+commit's merge until steps 3 and 4 run theirs, nothing runs a plain `$T up`, which would recreate a service
+onto its new image outside these checks: the dashboard's break-glass takes the form given after the shared
+lines. A new minor line (Traefik 3.8, oauth2-proxy 7.16) is not this section.
+
+**The first release reading, v3.7.23's and v7.15.6's**, taken on 2026-12-18 and 2026-12-20 from Traefik's
+release notes and migration guide for v3.7.14 to v3.7.23 and oauth2-proxy's notes for v7.15.6, against this
+stack (the file provider alone; the default TLS options; the headers, basicAuth, forwardAuth and redirect
+middlewares; ping; the dashboard; DNS-01 ACME; no servers transport, CA file, `GODEBUG` or Kubernetes), of the
+kind step 5 records for each later release: 3.7.15 refuses `CONNECT`, which nothing here sends; 3.7.17 builds
+with Go 1.27, under which a request carrying more than 500 header values is answered `431`, and adds a global
+`aliasHeadersStrategy` default, which every entrypoint here sets for itself; 3.7.18 caps a BasicAuth password at
+1024 bytes, resolves dot-segments with path parameters and validates Host values, each a plain hostname here;
+3.7.21 fails a TLS option whose CA file it cannot read, of which there is none; 3.7.22 logs a warning for every
+TLS option and HTTP servers transport, the defaults included, that allows more than TLS 1.3 with post-quantum
+key exchange: a new log line, no change in behavior, which step 4 names; 3.7.23 touches the Compress middleware,
+TLS on TCP routers and the Kubernetes providers, none used here; 3.7.16 touches NTLM and Kerberos in
+ForwardAuth, neither used here; and 3.7.14, 3.7.19 and 3.7.20 carry dependency moves, lego's among them, and
+nothing else this stack uses. lego, the ACME client, moves within v5. oauth2-proxy v7.15.6 has an empty Breaking
+Changes section, builds with Go 1.26.10, fixes redirects, and answers `403` to an invalid
+audience or an unverified email. No published advisory of either project leaves either new version affected,
+read 2026-12-20.
+
+**Preconditions**:
+
+- `main` carries the commit that moves the pins, and its Deploy ran, so the box's checkout names the new
+  images (the shared lines below read them). `ci.yml` passed on that sha: its `traefik-routes` job starts the
+  new `ingress` image with the committed files against stand-ins, and its `provider-swap` job signs in through
+  the new `forward-auth` image at a stand-in issuer.
+- The release was read before that commit, as above: its notes name no change this stack depends on, no
+  published advisory of either project leaves the new versions affected
+  (`gh api repos/<project>/security-advisories`, dated), and anything the notes ask after updating that steps
+  3 and 4 do not check is added to this section by that commit.
+- A quiet hour, the Operator's choice, for step 4: recreating the ingress refuses connections on every hostname,
+  for under a second in FA4's run (`ops/identity-issuer.md`), longer while a request is in flight, and for up to
+  300 seconds before the rollback can start if the new container never turns healthy.
+- The Operator is at hand from step 3 to the end, for the checks steps 3 and 4 end on and for a rollback.
+
+On the box as `deploy`, from a file, never piped into `ssh` (`up` would read the rest of a piped script as its
+input). Steps 1 to 3 run as one file or one file each, step 4 as its own after step 3's sign-in, and every file
+starts with these lines, the first of which every stop below relies on:
+
+```bash
+set -euo pipefail
+cd /home/deploy/cuatro-portfolio
+T='docker compose -f ops/traefik/compose.yml'
+NEW_INGRESS="$($T config --images ingress)"
+NEW_AUTH="$($T --profile forward-auth config --images forward-auth)"
+A="${NEW_AUTH%@*}"; W="/home/deploy/traefik-rollout-${NEW_INGRESS##*:}-${A##*:}"
+PROBE="$(sed -n 's/^CURL=//p' ops/traefik-routes.sh)"
+hosts() { for h in $(grep -o 'Host(`[^`]*`)' ops/traefik/dynamic/routes.yml | cut -d'`' -f2 | sort -u | grep -vx localhost); do
+  echo "$h $(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$h:443:127.0.0.1" "https://$h/") $(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --resolve "$h:80:127.0.0.1" "http://$h/")"; done; }
+cert() { for n in dns01-probe.scratch.cuatro.dev cuatro.dev; do
+  echo | openssl s_client -connect 127.0.0.1:443 -servername "$n" 2>/dev/null | openssl x509 -noout -issuer -subject -dates -checkend 2592000; done; }
+readings() { hosts | tee "$W/hosts" | awk '{ print } $2 ~ /^(000|5)/ || $3 ~ /^(000|5)/ { bad = 1 } END { exit (bad || !NR) }'
+  cert | tee "$W/cert"; grep -cE '^subject=.*CN ?= ?dns01-probe\.scratch\.cuatro\.dev$' "$W/cert"; grep -cE '^subject=.*CN ?= ?CloudFlare Origin Certificate$' "$W/cert"; }
+dash() { curl -s --retry 3 -o /dev/null -w 'dashboard, no session %{http_code}\n' http://localhost:8081/dashboard/ | awk '{ print } $NF != 302 { exit 1 }'; }
+ready() { git rev-parse HEAD | cmp -s - "$W/sha" || { echo "step 1 has not finished on this checkout"; exit 1; }; }
+```
+
+`NEW_INGRESS` and `NEW_AUTH` are the images the checkout names, `W` the work folder, one per release, named for
+the two new tags, and `PROBE` the curl image `ops/traefik-routes.sh` pins by digest. `hosts` prints every
+hostname a router in `ops/traefik/dynamic/routes.yml` matches, the loopback dashboard's left out, with its
+`https` and its `http` status at the ingress: FA4's probe, with plain HTTP beside it. `cert` is Pending action
+9's read, of the scratch certificate and of the Origin CA pair, which Cloudflare checks and `curl -k` does not,
+each with whether it expires within 30 days. `readings` keeps both in `$W` and stops on a `000` or a `5xx`, on
+no hostname at all, or on either certificate missing. `dash` is FA4's dashboard probe, which stops on anything
+but `302`. `ready` stops a step unless step 1 finished on this checkout. Compose reads `ops/traefik/.env` for
+these commands and prints none of it: no command here runs `config` without `--images`, which would print the
+environment, secrets included, and no log line is printed but step 4's warnings, stripped of their fields.
+
+**The break-glass while a merged pin has not reached the box, or after a rollback**
+(`ops/identity-issuer.md` § The Traefik dashboard behind ForwardAuth): delete the `DASHBOARD_FORWARD_AUTH` line
+as that section says, then recreate the ingress on the image it already runs, after the lines above:
+
+```bash
+I="$(docker inspect -f '{{.Config.Image}}' traefik-ingress-1)"; install -d -m 700 "$W"
+printf 'services:\n  ingress:\n    image: %s\n' "$I" > "$W/running.yml"
+$T -f "$W/running.yml" up -d --wait --wait-timeout 300 ingress
+```
+
+1. **Read what the recreates stand on, and write the rollback.** The file stops at the first check that fails.
+   Nothing that runs changes: the step writes only into the work folder.
+   ```bash
+   git rev-parse HEAD; echo "$NEW_INGRESS"; echo "$NEW_AUTH"
+   OLD_INGRESS="$(docker inspect -f '{{.Config.Image}}' traefik-ingress-1)"; echo "$OLD_INGRESS"
+   OLD_AUTH="$(docker inspect -f '{{.Config.Image}}' traefik-forward-auth-1)"; echo "$OLD_AUTH"
+   [ "$OLD_INGRESS $OLD_AUTH" != "$NEW_INGRESS $NEW_AUTH" ] || { echo 'both already run: the release is applied, or its Deploy has not reached this checkout'; exit 1; }
+   for p in "$OLD_INGRESS $NEW_INGRESS" "$OLD_AUTH $NEW_AUTH"; do read -r o n <<< "$p"; o="${o%@*}"; n="${n%@*}"
+     [ "${o%.*}" = "${n%.*}" ] && [ "$(printf '%s\n' "$o" "$n" | sort -V | tail -n 1)" = "$n" ] || { echo "$o to $n is another minor line or a lower patch"; exit 1; }; done
+   R="$(printf 'services:\n  ingress:\n    image: %s\n  forward-auth:\n    image: %s' "$OLD_INGRESS" "$OLD_AUTH")"
+   [ ! -e "$W/rollback.yml" ] || [ "$(cat "$W/rollback.yml")" = "$R" ] || { echo "$W/rollback.yml names other images: this release's step 3 or 4 ran"; exit 1; }
+   rm -f "$W/sha"
+   docker inspect -f '{{.State.Status}} {{.State.Health.Status}}' traefik-ingress-1 | grep -x 'running healthy'
+   docker inspect -f '{{.State.Status}}' traefik-forward-auth-1 | grep -x running
+   awk '{ print "load15 " $3; exit ($3 >= 0.60) }' /proc/loadavg
+   dash
+   install -d -m 700 "$W"; readings
+   printf '%s\n' "$R" > "$W/rollback.yml"
+   $T -f "$W/rollback.yml" config --images ingress | grep -xF "$OLD_INGRESS"
+   $T -f "$W/rollback.yml" --profile forward-auth config --images forward-auth | grep -xF "$OLD_AUTH"
+   uptime
+   git rev-parse HEAD > "$W/sha"; echo "$W"
+   ```
+   `main`'s full sha; the two new references; the two running ones; nothing from the guards, the last of which
+   stops when an earlier step 1's override names other images than run now, so this release's step 3 or 4 has
+   run since (go on from the step that stopped, or roll back); `running healthy` and `running`; `load15` and the
+   fifteen-minute load average, which stops the file at `0.60` or more (`ops/capacity-threshold.md`);
+   `dashboard, no session 302`, a request without a session sent to the sign-in: a `401` means the break-glass
+   is on, so switch ForwardAuth back first (FA4, its `up` in the form above); each hostname with its two
+   statuses (FA4's table in `ops/identity-issuer.md` § Dashboard run is the last reading of the public ones;
+   every `http` status is `301`, the `web` entrypoint's redirect, and the scratch hostname answers `418`, as
+   `ops/traefik-routes.sh` holds); each certificate's issuer, subject and dates with
+   `Certificate will not expire`, the scratch one Let's Encrypt's and `cuatro.dev`'s the Origin CA's, then `1`
+   and `1`: a certificate inside its last 30 days stops the file, since Traefik renews inside that window (§ How
+   certificate monitoring sees this) and a renewal at the new container's start would read as a change in step
+   4; the two old references through the override; the load average; the work folder, which the rollback may
+   need by hand.
+2. **Pull ahead of the recreates, and prove what was pulled**, which changes nothing that runs:
+   ```bash
+   ready
+   $T --profile forward-auth pull ingress forward-auth
+   docker pull "$PROBE"
+   docker run --rm --network none "$NEW_AUTH" --version | grep -wF "${A##*:}"
+   docker run --rm --network none "$NEW_INGRESS" version | awk -v v="${NEW_INGRESS##*:v}" '$1 == "Version:" { print; ok = ($2 == v) } END { exit !ok }'
+   uptime
+   ```
+   `ingress` and `forward-auth` pulled; the probe image, so step 3 pulls nothing; oauth2-proxy's version line
+   with its tag, and Traefik's `Version:` line with its tag less the `v`, each image stating the release its pin
+   names; the load average. A failure here changes nothing that runs: a failed pull is run again, and an image
+   that states another release is brought back.
+3. **Recreate `forward-auth`, and verify it.** It gates only the loopback dashboard, so it goes first:
+   ```bash
+   ready
+   S3="$(date -u +%FT%TZ)"; echo "$S3"
+   $T --profile forward-auth up -d --wait --wait-timeout 300 forward-auth
+   docker inspect -f '{{.Config.Image}} {{.State.Status}}' traefik-forward-auth-1 | grep -xF "$NEW_AUTH running"
+   docker run --rm --network cs-tracker_default "$PROBE" -fsS --retry 5 --retry-connrefused http://forward-auth:4180/ping | grep -x OK
+   docker logs --since "$S3" traefik-forward-auth-1 2>&1 | awk '/invalid configuration/ { n++ } END { print n + 0; exit (n > 0) }'
+   dash
+   uptime
+   ```
+   The time; compose's lines for the container; the new reference and `running`; `OK`, FA3's `/ping` probe,
+   retried while the service starts; `0`, no `invalid configuration` line, which an empty value in
+   `ops/traefik/.env` prints; `dashboard, no session 302`, the running ingress reaching the new service; the
+   load average. Then the Operator repeats FA5 through the tunnel, in fresh browser profiles: the Owner signs in
+   and reaches the dashboard, and another account of the issuer is refused with `403`. From the `up` on, any
+   failure, or anything else at that sign-in, is the rollback below.
+4. **Recreate the ingress, at the quiet hour, and verify it** against readings taken again just before:
+   ```bash
+   ready
+   $T -f "$W/rollback.yml" config --images ingress | grep -xF "$(docker inspect -f '{{.Config.Image}}' traefik-ingress-1)" || { echo 'the ingress has left its old image: take the rollback'; exit 1; }
+   readings
+   S4="$(date -u +%FT%TZ)"; echo "$S4"
+   $T up -d --wait --wait-timeout 300 ingress
+   docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' traefik-ingress-1 | grep -xF "$NEW_INGRESS healthy"
+   docker logs --since "$S4" traefik-ingress-1 2>&1 | awk '/Error while building configuration/ { n++ } END { print n + 0; exit (n > 0) }'
+   hosts | diff "$W/hosts" -
+   dash
+   cert | diff "$W/cert" -
+   docker logs --since "$S4" traefik-ingress-1 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | awk '$2 == "WRN" { $1 = $2 = ""; sub(/^ +/, ""); sub(/ [A-Za-z_.]+=.*$/, ""); print }' | sort | uniq -c
+   uptime
+   ```
+   The old reference, the ingress still on it, so a second run never takes its readings from the new one; the
+   hostnames and certificates as step 1 prints them; the time; compose's lines for the container, the last
+   `Healthy`; the new reference and `healthy`; `0`, no configuration error (FA4's count); nothing from either
+   `diff`; `dashboard, no session 302`; each distinct warning the new container logged, with its count and
+   without its fields: from v3.7.22 on, the warnings about TLS options and the default servers transport that allow more than
+   TLS 1.3 with post-quantum key exchange are expected (the release reading above), and any other is recorded and brought
+   back, not a stop; the load average. Then the Operator opens each public hostname in a browser on the
+   workstation, through Cloudflare: each answers as in FA4's table. A stop before the `up` leaves the ingress as
+   it was: clear its cause and run step 4 again, but a checkout that has moved since step 1 takes the rollback
+   and then step 1. From the `up` on, any failure is the rollback below, and so is a `52x` through Cloudflare.
+5. **Record** under a `### Later release run` heading with the date, at the end of this section: the release's
+   reading, as v3.7.23's and v7.15.6's above, its advisory read and that read's date among it; `main`'s full sha
+   and its Deploy run, naming each workflow read on that sha; the two `OLD` and two `NEW` references, `S3` and
+   `S4`; each step's output as printed; what the Operator saw after steps 3 and 4; and each `uptime`. Output
+   that names a weakness goes to the orchestrating session for the private findings file, never into the record.
+   When the reading moves lego, as this one's does, the record names the scratch certificate's next renewal
+   date, about 30 days before its `notAfter`, and Pending action 9's read is repeated after it: a later
+   `notBefore` shows the new client renewed. Then dated amendments where a record states what the box runs:
+   `ops/routing-inventory.md` § Ingress, `ops/estate.md` § Disposition of every application, `ops/monitoring.md`
+   § What terminates TLS, confirmed 2026-08-17, the component paragraph in `ops/identity-issuer.md` § The
+   Traefik dashboard behind ForwardAuth, and the Traefik row of the spine's § Stack.
+
+**Rollback**, from step 3's `up` on; before it nothing ran but reads and pulls. It brings both services back to
+the images step 1 wrote into the override, the ingress first since it serves every hostname, and checks them as
+steps 3 and 4 do. After the shared lines, and, if the checkout has moved since step 1, with `W` then set by hand
+to the folder step 1 printed:
+
+```bash
+OLD_INGRESS="$($T -f "$W/rollback.yml" config --images ingress)"; echo "$OLD_INGRESS"
+OLD_AUTH="$($T -f "$W/rollback.yml" --profile forward-auth config --images forward-auth)"; echo "$OLD_AUTH"
+SR="$(date -u +%FT%TZ)"; echo "$SR"
+$T -f "$W/rollback.yml" up -d --wait --wait-timeout 300 ingress
+docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' traefik-ingress-1 | grep -xF "$OLD_INGRESS healthy"
+docker logs --since "$SR" traefik-ingress-1 2>&1 | awk '/Error while building configuration/ { n++ } END { print n + 0; exit (n > 0) }'
+$T -f "$W/rollback.yml" --profile forward-auth up -d --wait --wait-timeout 300 forward-auth
+docker inspect -f '{{.Config.Image}} {{.State.Status}}' traefik-forward-auth-1 | grep -xF "$OLD_AUTH running"
+docker run --rm --network cs-tracker_default "$PROBE" -fsS --retry 5 --retry-connrefused http://forward-auth:4180/ping | grep -x OK
+docker logs --since "$SR" traefik-forward-auth-1 2>&1 | awk '/invalid configuration/ { n++ } END { print n + 0; exit (n > 0) }'
+hosts | diff "$W/hosts" -
+dash
+cert | diff "$W/cert" -
+uptime
+```
+
+The two old references; the time; compose's lines for each container, a lone `Running` for one still on its old
+image, as the ingress is after a failure in step 3; `OLD_INGRESS` and `healthy`, and `0`; `OLD_AUTH` and
+`running`, `OK` and `0`; nothing from either `diff`, every hostname and both certificates as last read before
+the failure; `dashboard, no session 302`; the load average. Then the Operator repeats step 3's sign-in and step
+4's browser pass. If any of it fails, stop: keep `$W`, and bring
+the error back. If the old `forward-auth` image does not start either, look at the issuer first, since
+oauth2-proxy reads it at startup; the break-glass above restores basic auth meanwhile. Until the retry, every
+`up` of either service runs through the override, `$T -f "$W/rollback.yml"`, since a plain `$T up` moves it
+forward again. Record the rollback as step 5 does.
+
 ## Pending Operator actions
 
 | # | Action | Note | Completed (UTC) |
