@@ -340,7 +340,7 @@ describe('ForwardAuth on the dashboard (Story 5.6)', () => {
   it('runs oauth2-proxy pinned by digest, under a profile, published nowhere, on the shared network', () => {
     // Its keys as an exact set: a `command:` or `entrypoint:` could pass flags the environment test never sees.
     expect([...service.matchAll(/^ {4}([a-z_]+):/gm)].map((m) => m[1])).toEqual(['image', 'profiles', 'environment', 'configs', 'networks', 'restart']);
-    expect(service).toMatch(/^ {4}image: quay\.io\/oauth2-proxy\/oauth2-proxy:v7\.15\.5@sha256:[0-9a-f]{64}$/m);
+    expect(service).toMatch(/^ {4}image: quay\.io\/oauth2-proxy\/oauth2-proxy:v7\.15\.6@sha256:[0-9a-f]{64}$/m);
     expect(service).toMatch(/^ {4}profiles: \[forward-auth\]$/m);
     expect(service).not.toMatch(/^ {4}ports:/m);
     expect(service).toMatch(/^ {4}networks:\n {6}- cs-tracker_default$/m);

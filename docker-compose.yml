@@ -78,22 +78,28 @@ services:
 
   # Umami, the estate's self-hosted analytics (analytics.cuatro.dev). Story 4-7 moves it onto the estate's
   # one Postgres (`ops/postgres.md` § Moving Umami): database and role `umami`, CONNECTION LIMIT 25 on
-  # both. Umami 3.4.0 pools node-postgres's default of ten per container and reads no pool option from the
-  # environment, so the role's limit is the cap: two containers across a rollout, plus the migration.
+  # both. Umami 3.5.1 pools node-postgres's default of ten per container and reads no pool option from the
+  # environment (its source re-read at v3.5.1 on 2026-12-18), so the role's limit is the cap: two
+  # containers across a rollout, plus the migration.
   #
-  # The image is the exact release and its registry digest (DW-191, the spine's pinning rule): 3.4.0 was
-  # the latest stable on 2026-09-30 and the digest is the one `postgresql-latest` then resolved to. A
-  # version change is an edit to both lines below, the server's and the migration's, in one commit.
+  # The image is the exact release and its registry digest (DW-191, the spine's pinning rule): 3.5.1,
+  # published 2026-12-02, was the latest release on 2026-12-18, and the digest is the image index
+  # (linux/amd64 and linux/arm64) that GHCR's registry API answered for `manifests/3.5.1` that day, as its
+  # `Docker-Content-Digest`. A version change is an edit to both lines below, the server's and the
+  # migration's, in one commit, and the box runs it by `ops/postgres.md` § Later rollouts.
   #
-  # UMAMI_DB_PASSWORD is `umami`'s password from `ops/postgres/.env`, copied into `.env.production`. It
-  # carries `-` rather than `:?` for FINANCE_TAG's reason: compose interpolates every service whatever
-  # command runs, and a `:?` here would fail every Hub deploy on a box without it.
+  # UMAMI_DB_PASSWORD is `umami`'s password from `ops/postgres/.env`, copied into `.env.production`, and
+  # UMAMI_TWO_FACTOR_ENCRYPTION_KEY is generated on the box by that same section. Each carries `-` rather
+  # than `:?` for FINANCE_TAG's reason: compose interpolates every service whatever command runs, and a
+  # `:?` here would fail every Hub deploy on a box without it.
   anchor-umami:
-    image: ghcr.io/umami-software/umami:3.4.0@sha256:85909afc45bdcda1917394594a087421fdbb05610fded0fa9f6fb861abb2f367
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
     environment:
       - DATABASE_URL=postgresql://umami:${UMAMI_DB_PASSWORD-}@estate-postgres:5432/umami
       - DATABASE_TYPE=postgresql
       - APP_SECRET=${UMAMI_APP_SECRET}
+      # Umami offers two-factor only when this is 64 hex digits, and encrypts each enrolled secret with it.
+      - TWO_FACTOR_ENCRYPTION_KEY=${UMAMI_TWO_FACTOR_ENCRYPTION_KEY-}
       # AD-23: the image's start script runs `prisma migrate deploy` unless this is set
       # (`scripts/check-db.js`). The migration is `anchor-umami-migrate`, run before the server starts.
       - SKIP_DB_MIGRATION=1
@@ -117,7 +123,7 @@ services:
   # AD-23: Umami's migrations run here, as a discrete step before the server starts or rolls, never on its
   # boot. The same image as the server, always.
   anchor-umami-migrate:
-    image: ghcr.io/umami-software/umami:3.4.0@sha256:85909afc45bdcda1917394594a087421fdbb05610fded0fa9f6fb861abb2f367
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
     profiles: [migrate]
     command: ['node', 'node_modules/prisma/build/index.js', 'migrate', 'deploy']
     environment:

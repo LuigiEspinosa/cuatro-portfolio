@@ -1,13 +1,13 @@
 {
   "$schema": "./registry.schema.json",
-  "contract_version": "1.11.0",
+  "contract_version": "1.12.0",
   "applications": [
     {
       "id": "cuatro-portfolio",
       "name": "Cuatro Ecosystem",
       "description": "The front door to the suite. It lists the applications in the Ecosystem, says what each one does, and links to where its source lives.",
       "status": "Live",
-      "tech": ["Next.js", "React", "TypeScript", "Sass", "Docker", "Caddy"],
+      "tech": ["Next.js", "React", "TypeScript", "Sass", "Docker", "Traefik"],
       "source": "https://github.com/LuigiEspinosa/cuatro-portfolio",
       "demo": "open",
       "identity": "oidc",

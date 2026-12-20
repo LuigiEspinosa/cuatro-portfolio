@@ -333,6 +333,200 @@ present.** Preconditions: PR #88 merged `dev` into `main` as `f9ea578` at 21:27Z
 
 No consumer moved: § Moving a consumer has not run for any of them.
 
+## Minor releases
+
+**Written 2026-12-18 (re-entry step 3b, U2) for 18.7 and every later 18.x. Not rehearsed:** the blocks below
+ran only on the workstation, against stand-ins for `docker`, `curl`, `uptime`, `sleep`, the clock's minute, the
+load average and the backup script on a scratch copy of the box's files: through to the end, through the
+rollback, and with a failure planted at checks of steps 1 to 6, each of which stopped the file at that check,
+step 1's before any pull, restart or reindex. What Docker, Postgres and the box print is untested. A minor
+release keeps the on-disk format, so it needs no dump and restore: the instance restarts on the new image over
+the same volume, and the release's notes say what follows. A release reaches the box as one commit that moves
+the image line in `ops/postgres/compose.yml`, `IMAGE` in `ops/postgres-restore-verify.sh` and the two pins
+`ops/__tests__/postgres-backup.test.ts` holds on them, then this section, run by hand once `main` carries that
+commit, since no deploy starts this stack. From that commit's merge until step 3, nothing runs `$P up`, which
+would restart the instance onto the new release outside these checks. A major release changes the on-disk
+format and is not this section, and neither is a change of the image's Debian base (`-trixie`), which moves the
+C library under the volume.
+
+**The first release reading, 18.7's**, taken from its release notes on 2026-12-18, of the kind step 7 records
+for each later release: no dump or restore from an earlier 18; after updating, reindex btree indexes on
+unconstrained `bpchar` columns and `pg_trgm` GiST indexes (`cs-tracker` uses `pg_trgm`), GIN indexes where a
+VACUUM or page-deletion fault is suspected, and TOAST indexes after a "missing chunk number" error; distrust
+incremental backup files, which the estate never takes (`ops/postgres-backup.md` takes `pg_dump` dumps); and C
+extensions may need a rebuild, while every extension here ships in the image. Step 4 rebuilds every index
+rather than querying for the named types: one command covers them all, and any later release's list, without
+blocking writes, on databases this small; an exclusion constraint's index, which cannot be rebuilt that way, is
+rebuilt by hand.
+
+**Preconditions**:
+
+- `main` carries the commit that moves the pin, and its Deploy ran, so the box's checkout names the new
+  release (`NEW` below reads it).
+- The release was read before that commit, as above: its notes ask for no dump and restore within 18, and
+  anything they ask after updating that step 4 does not cover is added to this section by that commit.
+- Step 3 starts between 05 and 40 minutes past an hour, which it checks, so the restart and step 4's reindex
+  fall between the hourly demo resets at minute 0 (`ops/demo-principal.md` § The scheduler).
+- The Operator is at a browser for step 5's page view.
+
+On the box as `deploy`, from a file, never piped into `ssh` (`up` would read the rest of a piped script as its
+input). Steps 1 to 4 and step 5's first block run as one file or one file each, and the rest after the page
+view; every file starts with these lines, the first of which every stop below relies on:
+
+```bash
+set -euo pipefail
+cd /home/deploy/cuatro-portfolio
+P='docker compose -f ops/postgres/compose.yml'
+NEW="$($P config --images estate-postgres)"
+S=postgres-estate-postgres-1
+W=/home/deploy/postgres-rollout
+```
+
+`NEW` is the image the checkout names, `S` the container, whose name the restart keeps, and `W` the work
+folder. Compose reads `ops/postgres/.env` for these commands and prints none of it. Every `psql` below runs
+with `-X`, so no `.psqlrc` applies, and names every function, table and operator by its schema, since a
+superuser's query inside a consumer's database must resolve nothing through that database's search path; a
+database's name is printed by the shell rather than joined in SQL, and a query that names one runs in the
+`postgres` database.
+
+1. **Read what the restart stands on, back up, and write the rollback.** The file stops at the first check that
+   fails, before anything changes:
+   ```bash
+   echo "$NEW"; OLD="$(docker inspect -f '{{.Config.Image}}' "$S")"
+   [ "$OLD" != "$NEW" ] || { echo "$S already runs $NEW"; exit 1; }
+   [ "${OLD%%.*}" = "${NEW%%.*}" ] || { echo "$OLD to $NEW is a major release, which is not this section"; exit 1; }
+   docker inspect -f '{{.State.Status}} {{.State.Health.Status}}' "$S" | grep -x 'running healthy'
+   awk '{ print "load15 " $3; exit ($3 >= 0.60) }' /proc/loadavg
+   docker exec "$S" psql -X -U postgres -Atc 'show server_version'
+   DBS="$(docker exec "$S" psql -X -U postgres -d postgres -Atc 'select datname from pg_catalog.pg_database where datallowconn order by 1')"
+   for d in $DBS; do printf '%s ' "$d"; docker exec "$S" psql -X -U postgres -d "$d" -At -F ' ' -c 'select pg_catalog.count(*) filter (where not indisvalid), pg_catalog.count(*) filter (where indisexclusion) from pg_catalog.pg_index' | awk '{ print; exit ($1 != 0) }'; done
+   env -i HOME=/home/deploy LOGNAME=deploy PATH=/usr/bin:/bin SHELL=/bin/sh /home/deploy/postgres-backup.sh | tail -n 1 | sed -E 's/ (tables|rows|bytes)=[^ ]*//g' | grep -E ' restore=verified .* exit=0$'
+   install -d -m 700 "$W"; printf 'services:\n  estate-postgres:\n    image: %s\n' "$OLD" > "$W/rollback.yml"
+   $P -f "$W/rollback.yml" config --images estate-postgres | grep -xF "$OLD"
+   grep -cxF "IMAGE='$OLD'" /home/deploy/postgres-restore-verify.sh
+   cp -p /home/deploy/postgres-backup.sh /home/deploy/postgres-restore-verify.sh "$W/"
+   docker ps --filter network=estate-postgres --format '{{.Names}}' | grep -v -- -run- | sort | tee "$W/consumers"
+   uptime
+   ```
+   The new reference; nothing from the two guards, which stop on a release `$S` already runs and on a major
+   release; `running healthy`; `load15` and the fifteen-minute load average, which stops the file at `0.60` or
+   more (`ops/capacity-threshold.md`); the running release's version, `OLD`'s number first; each database that
+   takes connections, `postgres` and `template1` among them, with `0` invalid indexes and its count of
+   exclusion-constraint indexes, which step 4 rebuilds by hand (an invalid index stops the file: it predates
+   this run, so bring it back); the backup's summary line, run by hand in the shape cron runs it
+   (`ops/postgres-backup.md` § Install and first run, step 5), its counts left out, with `restore=verified` and
+   ending `exit=0`, the script's own lock refusing to overlap a cron run; `OLD`, the image the rollback runs;
+   `1`, the installed restore check on `OLD` too, checked before its copy is saved beside the override for the
+   rollback; every container on `estate-postgres`, the instance and each running consumer, kept for step 5, a demo
+   reset's one-shot (a name holding `-run-`) left out; the load average.
+2. **Pull ahead of the window**, which changes nothing that runs:
+   ```bash
+   $P pull estate-postgres
+   ```
+   `estate-postgres` pulled.
+3. **Restart onto the new release, and verify it.** The database is down from compose's `Recreate` to its
+   `Healthy`, and a consumer's request that needs it fails meanwhile. `--timeout 60` gives the old server time
+   to shut down cleanly; a forced stop would cost only a crash recovery:
+   ```bash
+   M="$(date -u +%M)"; [ "$M" -ge 5 ] && [ "$M" -le 40 ] || { echo "minute $M: step 3 starts between 05 and 40 past the hour"; exit 1; }
+   $P up -d --wait --wait-timeout 300 --timeout 60 estate-postgres
+   date -u +%FT%TZ | tee "$W/RESTARTED"
+   docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' "$S" | grep -xF "$NEW healthy"
+   docker exec "$S" psql -X -U postgres -Atc 'show server_version'
+   docker exec "$S" psql -X -U postgres -d postgres -At -c 'select datname, datcollversion, pg_catalog.pg_database_collation_actual_version(oid) from pg_catalog.pg_database' | awk -F '|' '$2 != $3 { n++; print $1 } END { print n + 0; exit (n > 0) }'
+   uptime
+   ```
+   Nothing from the minute's guard, which stops the file outside the window before the restart (run step 3 again
+   from its own file once inside it); compose's lines for the container, the last `Healthy`; the time,
+   kept as `RESTARTED`; the new reference and `healthy`; the new release's version, for the record; `0`, no
+   database whose collation the image's C library now versions differently, any that does named above the
+   count; the load average. A failure in this step, the 300 seconds running out included, is the rollback
+   below; a count above `0` means the C library moved under the volume, which the `-trixie` pin exists to
+   prevent. From step 4 on the new release serves: a failure there comes back before anything else, and is not
+   the rollback.
+4. **Reindex every index**, concurrently, so the consumers keep reading and writing:
+   ```bash
+   docker exec "$S" reindexdb -U postgres --all --concurrently
+   uptime
+   ```
+   `reindexdb: reindexing database "<name>"` once per database that takes connections, in name order,
+   `postgres` and `template1` among them; the load average. `reindexdb` leaves the system catalogs alone, and
+   they carry none of the faults the notes name. **A rebuild that fails** stops the file with `reindexdb`'s
+   error and leaves an invalid index whose name ends `_ccnew` (or `_ccold`), which no query reads. With `d` set
+   to the database the error names, list them, drop each with `DROP INDEX CONCURRENTLY`, then run step 4 again:
+   ```bash
+   docker exec "$S" psql -X -U postgres -d "$d" -Atc "select pg_catalog.format('%I.%I', n.nspname, c.relname) from pg_catalog.pg_index i join pg_catalog.pg_class c on c.oid operator(pg_catalog.=) i.indexrelid join pg_catalog.pg_namespace n on n.oid operator(pg_catalog.=) c.relnamespace where not i.indisvalid"
+   docker exec "$S" psql -X -U postgres -d "$d" -c 'DROP INDEX CONCURRENTLY <each name it printed>'
+   ```
+   **An exclusion constraint's index**, which step 1 counted, cannot be rebuilt concurrently, and `reindexdb`
+   skips it: the same query ending `where i.indisexclusion` lists them in database `d`, and each is rebuilt by
+   hand, `docker exec "$S" psql -X -U postgres -d "$d" -c 'REINDEX INDEX <its name>'`, which holds its table's
+   writes for the rebuild.
+5. **Every consumer, after the restart**:
+   ```bash
+   docker ps --filter network=estate-postgres --format '{{.Names}}' | grep -v -- -run- | sort | diff "$W/consumers" -
+   docker ps -a --filter network=estate-postgres --filter status=restarting --format '{{.Names}}' | awk '{ print "restarting: " $0 } END { exit (NR > 0) }'
+   curl -sSk --retry 3 --retry-delay 5 --resolve tracker.cuatro.dev:443:127.0.0.1 https://tracker.cuatro.dev/api/ready | grep -o '"db":"ok"'
+   curl -sk -o /dev/null -w '%{http_code}\n' --resolve cs-tracker.cuatro.dev:443:127.0.0.1 https://cs-tracker.cuatro.dev/ | grep -x 302
+   for _ in $(seq 1 12); do n="$(docker exec "$S" psql -X -U postgres -d postgres -Atc "select pg_catalog.count(*) from pg_catalog.pg_stat_activity where datname operator(pg_catalog.=) 'cs_tracker'")"; [ "$n" -gt 0 ] && break; sleep 5; done
+   echo "cs_tracker $n"; [ "$n" -gt 0 ]
+   DBS="$(docker exec "$S" psql -X -U postgres -d postgres -Atc 'select datname from pg_catalog.pg_database where datallowconn order by 1')"
+   for d in $DBS; do case "$d" in postgres|template1) continue ;; esac; printf '%s ' "$d"; docker exec "$S" psql -X -U postgres -d postgres -Atc "select pg_catalog.count(*) from pg_catalog.pg_stat_activity where datname operator(pg_catalog.=) '$d'"; done
+   uptime
+   ```
+   Nothing from `diff`, every container step 1 listed still running, a demo reset's one-shot left out again;
+   nothing from the restart check, which names any container on the network restarting and stops the file;
+   `"db":"ok"`, the tracker's own check of its database, through Traefik on the box, once for each answer read
+   (a `503` is retried, for a pooled connection the restart closed, and a fault in Redis alone does not stop the
+   file); `302`, `cs-tracker` answering through Traefik; `cs_tracker` with one or more sessions, waited for up
+   to a minute while its pool reconnects, which shows `cs-tracker` back on its database; each consumer database
+   with its sessions (`cuatro_finance` reads `0` while finance is placed nowhere); the load average. Then the
+   Operator loads `https://cuatro.dev` in a private window, and on the box:
+   ```bash
+   docker exec "$S" psql -X -U umami -d umami -Atc "select pg_catalog.count(*) from public.website_event where event_type operator(pg_catalog.=) 1 and created_at operator(pg_catalog.>) '$(cat "$W/RESTARTED")'" | grep -vx 0
+   uptime
+   ```
+   A count of `1` or more, the fresh page view written to `umami` since the restart; the load average.
+6. **Install the backup scripts again, and back up on the new image**, since cron runs the installed copies and
+   the restore check names the image (`ops/postgres-backup.md` § Install and first run, step 3):
+   ```bash
+   install -m 0700 ops/postgres-backup.sh ops/postgres-restore-verify.sh /home/deploy/
+   cmp ops/postgres-backup.sh /home/deploy/postgres-backup.sh
+   cmp ops/postgres-restore-verify.sh /home/deploy/postgres-restore-verify.sh
+   echo installed
+   env -i HOME=/home/deploy LOGNAME=deploy PATH=/usr/bin:/bin SHELL=/bin/sh /home/deploy/postgres-backup.sh | tail -n 1 | sed -E 's/ (tables|rows|bytes)=[^ ]*//g' | grep -E ' restore=verified .* exit=0$'
+   uptime
+   ```
+   `installed`; the backup's summary line as step 1 prints it, the restore check proved on the new image while
+   the Operator is present; the load average.
+7. **Record** under a "Minor release run" heading with the date, after this section: the release's reading, as
+   18.7's above; `main`'s full sha and its Deploy run, naming each workflow read on that sha; `OLD`, `NEW` and
+   `RESTARTED`; each step's output as printed, step 6's backup line among them; and each `uptime`. Then dated
+   amendments where a record states what the instance runs: § The stack's Image row here, `ops/estate.md`
+   § Disposition of every application, and `ops/routing-inventory.md` § Image identity.
+
+**Rollback**, from step 3 on; before it nothing ran but a backup and a pull. A minor release keeps the on-disk
+format, so `OLD` starts on the same volume. After the shared lines:
+
+```bash
+OLD="$($P -f "$W/rollback.yml" config --images estate-postgres)"; echo "$OLD"
+$P -f "$W/rollback.yml" up -d --wait --wait-timeout 300 --timeout 60 estate-postgres
+date -u +%FT%TZ | tee "$W/RESTARTED"
+docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' "$S" | grep -xF "$OLD healthy"
+docker exec "$S" psql -X -U postgres -Atc 'show server_version'
+```
+
+`OLD`; compose's lines, the last `Healthy`; the time, kept as `RESTARTED` for step 5's count; `OLD` and
+`healthy`; the version step 1 read. If step 4 failed, drop any index its rebuild left (`_ccnew` or `_ccold`) as
+step 4's recovery drops it. Nothing else is rebuilt: a minor release keeps the on-disk format, and no
+concurrent rebuild runs on the old release, whose own fixes the new release's notes list. Only if step 3's
+collation count was above `0` are the indexes rebuilt, by `docker exec "$S" reindexdb -U postgres --all`
+without `--concurrently`, which holds each table's writes, and reads through each index, while its indexes
+rebuild. If step 6 ran, `install -m 0700 "$W/postgres-backup.sh" "$W/postgres-restore-verify.sh" /home/deploy/`, so the
+restore check runs `OLD` again, as the instance does. Then step 5. If the override's `up` fails, stop: keep `$W`, write nothing to the volume, and bring the error back.
+Until the retry, every `up` of `estate-postgres` runs through the override, since a plain `$P up` moves it
+forward again. Never `down -v`, which deletes every consumer's data. Record the rollback as step 7 does.
+
 ## Moving a consumer
 
 Each consumer's own story runs this, in its own window, and owns every application-side change: joining
@@ -731,6 +925,155 @@ Rollbacks R1 and R2 were not needed and not run, so R2's dump of the estate `uma
 `/home/deploy/pg-move` holds `umami.dump` (68577 bytes), `umami-rollback.yml`, `FROZE` and `migrate.log`,
 kept until Story 4.11. `anchor-db` and Caddy's `analytics.cuatro.dev` block remain, unreached, until Story
 4.11.
+
+### Later rollouts
+
+**Written 2026-12-18 (re-entry step 3b, U1) for 3.5.1 and every later release. Not rehearsed:** the
+blocks below ran on the workstation against stand-ins for `docker` and `git`, and step 2's `config` reads
+ran on Docker Compose 5.8.1 against a scratch copy of `docker-compose.yml`; what the engine, Umami and the
+box print is untested. Steps 4 and 5 follow § The sequence's steps 9 and 10, which ran (§ Umami move run,
+2026-09-30). A release reaches the box as one commit that moves both image lines in
+`docker-compose.yml`, then this section, run by hand once `main` carries that commit, since the Deploy
+rolls `anchor-app` alone. It is a recreate, not a `docker rollout`: `up -d --wait anchor-umami` is what
+the box has run for this service, and beacons sent while it restarts are lost (50 seconds at the move).
+From that commit's merge until step 5, nothing runs `up` for `anchor-umami`: a plain `$C up -d` would
+start the new release before its migration (AD-23).
+
+**The first release reading, 3.5.1's**, taken in Umami's source at v3.4.0 and v3.5.1 on 2026-12-18, of the
+kind step 7 records for each later release: migration `27_add_error_tracking` only adds three tables;
+startup refuses an empty or placeholder `APP_SECRET`; and two-factor needs `TWO_FACTOR_ENCRYPTION_KEY` to
+hold 64 hex digits, after which an enrolled account is asked for a code at every sign-in.
+
+**Preconditions**:
+
+- `main` carries the commit that moves the pin, and its Deploy ran, so the box's checkout names the new
+  release (step 2 reads it).
+- The release was read before that commit, as above: its new migrations only add (§ Migration
+  discipline, item 2), since the previous release serves the new schema between steps 4 and 5 and again
+  after the rollback; it still pools node-postgres's default of ten (§ The budget); and any variable it
+  newly requires is passed by that commit in the service's `environment:` list, since the service reads
+  no `env_file`, set in `.env.production`, and counted by name in step 2, as the key is.
+- The Operator is at hand for step 6, with the admin password and an authenticator app.
+
+On the box as `deploy`, from a file, never piped into `ssh` (`up` would read the rest of a piped script as
+its input). Steps 1 to 5 run as one file or one file each, and every file starts with these lines, the
+first of which every stop below relies on:
+
+```bash
+set -euo pipefail
+cd /home/deploy/cuatro-portfolio
+export HUB_TAG="$(git rev-parse HEAD)"
+C='docker compose --env-file .env.production'
+NEW="$($C config --images anchor-umami)"
+W=/home/deploy/umami-rollout
+```
+
+1. **Give the server its two-factor key**, generated on the box and never printed, once:
+   ```bash
+   if grep -q '^UMAMI_TWO_FACTOR_ENCRYPTION_KEY=' .env.production; then echo 'already set'; else
+     K="$(openssl rand -hex 32)"; { echo; echo "UMAMI_TWO_FACTOR_ENCRYPTION_KEY=$K"; } >> .env.production; unset K
+   fi
+   grep -c '^UMAMI_TWO_FACTOR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env.production
+   ```
+   Nothing the first time and `already set` after it, then `1`. The leading `echo` keeps the line its own
+   if the file ends without a newline; `openssl` made the estate's passwords on this box (§ Placement run,
+   2026-09-30). Then the Operator files a copy in the password manager by hand, from a read-only view
+   (`nano -v .env.production`) with the value selected in the terminal, never through a command that
+   prints it. Never replace or remove the line once anyone has enrolled: each enrolled secret is encrypted
+   with it, so a lost key strands every enrollment.
+2. **Read what the rollout stands on, and write its rollback.** The file stops at the first check that
+   fails, before anything changes:
+   ```bash
+   D="($(date -u +%F)|$(date -u -d yesterday +%F))"
+   tail -n 1 /home/deploy/backups/estate-postgres/backup.log | sed -E 's/ (tables|rows|bytes)=[^ ]*//g' | grep -E "^postgres-backup ts=${D}T.* exit=0$"
+   echo "$NEW"; grep -cxF "    image: $NEW" docker-compose.yml
+   S="$($C ps -q anchor-umami)"; OLD="$(docker inspect -f '{{.Config.Image}}' "$S")"
+   docker inspect -f '{{.State.Status}} {{.State.Health.Status}}' "$S" | grep -x 'running healthy'
+   [ "$OLD" != "$NEW" ] || { echo "anchor-umami already runs $NEW"; exit 1; }
+   grep -c '^UMAMI_APP_SECRET=.' .env.production
+   grep -c '^UMAMI_TWO_FACTOR_ENCRYPTION_KEY=[0-9a-f]\{64\}$' .env.production
+   install -d -m 700 "$W"; printf 'services:\n  anchor-umami:\n    image: %s\n' "$OLD" > "$W/rollback.yml"
+   $C -f docker-compose.yml -f "$W/rollback.yml" config --images anchor-umami
+   uptime
+   ```
+   The last night's line of `ops/postgres-backup.md`'s dump, its counts left out as `ops/tracker-cutover.md`
+   § What the tracker runs, read 2026-12-18 reads it, its `ts=` today's or yesterday's UTC date and ending
+   `exit=0`; the new reference and `2`, one per service; `running healthy`; `1` and `1`, `UMAMI_APP_SECRET`
+   and the key by count, so no value is printed, and a `1` from each count line a later release adds beside
+   the key's, one per variable it newly requires; the reference the rollback runs, the running server's;
+   the load average. A `0` for `UMAMI_APP_SECRET` stops
+   the file, since the release refuses an empty or placeholder value at startup: the Operator sets the
+   value by hand in an editor (one from `openssl rand -hex 32`), which signs every session out once, and
+   runs the file again.
+3. **Pull ahead of the window**: `$C pull anchor-umami`, which reports `anchor-umami` pulled. The
+   migration runs the same reference.
+4. **Migrate, before the server starts** (AD-23): `$C --profile migrate run --rm anchor-umami-migrate`.
+   For 3.5.1 it applies `27_add_error_tracking` and ends `All migrations have been successfully
+   applied.`; a release with no migration prints `No pending migrations to apply.` A failure stops the
+   file here with the previous release still serving: bring the error back before anything else.
+5. **Recreate the server, and verify it.** Analytics is dark from compose's `Recreate` to its `Healthy`:
+   ```bash
+   $C up -d --wait --wait-timeout 300 anchor-umami
+   date -u +%FT%TZ | tee "$W/ROLLED"
+   S="$($C ps -q anchor-umami)"
+   docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' "$S" | grep -xF "$NEW healthy"
+   docker logs "$S" 2>&1 | grep -ci migrat || true
+   docker logs "$S" 2>&1 | grep -c 'Database connection successful'
+   docker exec "$S" curl -fsS http://127.0.0.1:3000/api/heartbeat; echo
+   docker exec "$S" node -e 'console.log((process.env.TWO_FACTOR_ENCRYPTION_KEY || "").length)'
+   docker exec postgres-estate-postgres-1 psql -U umami -d umami -Atc "select max(migration_name) from _prisma_migrations"
+   uptime
+   ```
+   `Healthy`; the time, kept as `ROLLED`; the new reference and `healthy`; `0`, no migration on boot; `1`,
+   the boot reached its database (`check-db.js` prints that line once it does, and exits the boot when it
+   cannot); `{"ok":true}`; `64`, the key's length and never its value; the last migration (for 3.5.1,
+   `27_add_error_tracking`); the load average. A failure from here on, the 300 seconds of `--wait-timeout`
+   running out included, is the rollback below.
+6. **The Operator, in a browser**, first confirming that the key's copy from step 1 is filed in the
+   password manager. Sign in at `https://analytics.cuatro.dev` and see the history back to 2026-08-17; if
+   Umami asks for a new password, set one and file it in the password manager. Sign out and in again: a
+   wrong code is refused and the authenticator's right one accepted. If the account is not enrolled,
+   enroll it in Settings, Security, file the backup codes in the password manager, never on the box or in
+   this repository, and repeat that check; if no code is asked after enrollment, stop and bring it back. A
+   lost authenticator signs in with a backup code; a lost key comes back from the password manager into
+   `.env.production` before the server next starts. Then load `https://cuatro.dev` in a private window and
+   scroll to the Suite Directory. On the box, after the lines above:
+   ```bash
+   docker exec postgres-estate-postgres-1 psql -U umami -d umami -Atc "select event_type||' '||count(*) from website_event where created_at > '$(cat "$W/ROLLED")' group by event_type order by 1"
+   uptime
+   ```
+   A `1` line and a `2` line, each counting one or more: the fresh page view and its `suite-reach` reached
+   the new server. Then the load average.
+7. **Record** under an "Umami rollout run" heading with the date, after this section: the release's
+   reading, as 3.5.1's above; `main`'s full sha and its Deploy run, naming each workflow read on that sha;
+   `OLD`, `NEW` and `ROLLED`; each step's output as printed; that the sign-in worked, the second factor
+   held (or was enrolled this run) and the key's copy is filed, never a code or a backup code; step 6's
+   counts; and each `uptime`. A password prompt is reported to the orchestrating session for the private
+   findings file, never written here. Then dated amendments: the release and digest in
+   `ops/routing-inventory.md` § Every hostname in the zone (the `analytics.cuatro.dev` row) and § Image
+   identity, and in `ops/estate.md` § Disposition of every application (Umami's paragraph); the release's
+   reading in § The budget's `umami` row and § Migration discipline item 3 here, which still name
+   3.4.0's; a row for the key in `ops/routing-inventory.md` § Live credentials, naming where it lives
+   (`.env.production` and the password manager); and in `ops/postgres-backup.md` § Restoring for real,
+   that a restored `umami` needs the same key for its enrolled accounts.
+
+**Rollback**, from step 5 on; before it the previous release still serves, and a migration that ran
+stays, since it only added. After the lines above:
+
+```bash
+$C -f docker-compose.yml -f "$W/rollback.yml" up -d --wait --wait-timeout 300 anchor-umami
+S="$($C ps -q anchor-umami)"
+docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' "$S"
+docker exec "$S" curl -fsS http://127.0.0.1:3000/api/heartbeat; echo
+docker exec "$S" node -e 'console.log((process.env.TWO_FACTOR_ENCRYPTION_KEY || "").length)'
+```
+
+`Healthy`; the reference step 2 wrote into the override, and `healthy`; `{"ok":true}`; `64`. The override
+changes the image alone, so the server keeps its environment, the two-factor key included, which 3.4.0
+reads too. If the override's `up` fails, stop: write nothing to `umami`, keep `$W`, and bring the error
+back. Until the retry, every `up` of `anchor-umami` runs through the override: a plain `$C up` moves it
+forward again. Never `down -v`, `dropdb` or a write against `umami`; the retry's step 4 prints
+`No pending migrations to apply.` Record the rollback as step 7 does.
 
 ## Rollback, whole
 

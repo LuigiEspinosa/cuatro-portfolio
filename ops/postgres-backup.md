@@ -98,8 +98,8 @@ restic's cache is `.restic-cache` in the same directory; the scratch restore dir
 and removed on every exit path, as is the `mktemp -d` directory holding the counting session's two FIFOs.
 
 **The restore proof.** `postgres-restore-verify.sh` checks every dump's checksum first, starts one
-throwaway `postgres:18.6-trixie` (the instance's image, so the restore runs on the major that wrote the
-dump) with `--network none`, restores each dump into a database of its name with `--no-owner --no-acl
+throwaway Postgres on the instance's own image (so the restore runs on the major that wrote the dump)
+with `--network none`, restores each dump into a database of its name with `--no-owner --no-acl
 --exit-on-error`, and requires the restored tables to be exactly the counted ones with every count
 equal. The first difference is named with its database and table. The container is removed with its
 volume on every path, a signal included, because it holds the estate's data.
@@ -181,8 +181,8 @@ Environment only, never the file: `POSTGRES_BACKUP_CONTAINER` (default `postgres
 `POSTGRES_BACKUP_DIR` (default `/home/deploy/backups/estate-postgres`), `POSTGRES_BACKUP_CONFIG` (the
 file's path), `POSTGRES_RESTIC_LOCAL_REPO` (a repository on local disk, bind mounted at its own path;
 empty for R2) and `POSTGRES_BACKUP_TIMEOUT` (per step, default 1800 s). The two images are pinned in the
-scripts, not configurable: `restic/restic:0.19.1`, and the instance's own `postgres:18.6-trixie` for the
-restore, which `ops/__tests__/postgres-backup.test.ts` holds equal to `ops/postgres/compose.yml`.
+scripts, not configurable: `restic/restic:0.19.1`, and the instance's own image for the restore, which
+`ops/__tests__/postgres-backup.test.ts` holds equal to `ops/postgres/compose.yml`'s.
 
 ## Rehearsed off the box
 
@@ -434,7 +434,9 @@ action 1) and `ops/postgres.md` § The placement has run, so `postgres-estate-po
    install -d -m 0700 /home/deploy/backups/estate-postgres
    docker pull restic/restic:0.19.1
    ```
-   It must print `installed`.
+   It must print `installed`. Cron runs these installed copies, never the checkout's, so a change to either
+   script, the restore check's image included, reaches the box only by this step again (`ops/postgres.md`
+   § Minor releases, step 6, installs them again for each new image).
 4. **Initialize the repository**, once:
    ```
    docker run --rm --user "$(id -u):$(id -g)" --env-file /etc/cuatro/postgres-backup.env restic/restic:0.19.1 --no-cache init

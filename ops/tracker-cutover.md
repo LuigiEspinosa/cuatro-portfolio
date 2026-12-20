@@ -670,6 +670,75 @@ inspect` before changing anything. The working form, now in the row, is `docker 
 head -n 1)"`. § The sequence's Later rollouts name no container, and the other mentions of
 `cuatro-portfolio-tracker-1` in this file are dated readings or the completed cutover's steps, left as written.
 
+## What the tracker runs, read 2026-12-18
+
+**Observed 2026-12-18 at 08:14:16Z on the box as `deploy` on `srv1842312`, read-only, with the Operator's
+approval**, from the script `/tmp/u0-read-20261218.sh`, which its own exit trap removes, ssh returning exit 0;
+nothing on the box changed. Re-entry step 3a
+(U0, `spec-re-entry-3a-u0-tracker-tournament-rollout.md`) was to roll the tracker and its worker to the images
+`main` built at `a773c9f`. The read found both on `main`'s `8227cdc` image, which carries `a773c9f`, since
+2026-12-10, and no `ops/` record holds the rollout that started them. **Operator ruling 2026-12-18:** record the
+reading and roll nothing, since rolling `a773c9f` would move the four services backwards across PR #105's
+dependency fixes, and `d2b7bf9`, `main`'s head, adds only a `glob` override under the tracker's Sentry bundler
+plugins.
+
+| Service | Container | Started (UTC) | State | Image | Image id, equal in full to the digest pushed by |
+|---|---|---|---|---|---|
+| `tracker` | `cuatro-portfolio-tracker-7` | 2026-12-10T03:57:10Z | running, healthy | `ghcr.io/luigiespinosa/tracker:8227cdcd18f7d687a26bdcf520e2d12a7f0e29cd` | `sha256:c3c49ed1782f2e020ad9a36ed24d91a965039d03cf6d4763d55a5090caf1fb3d`, `Image (tracker)` run 48467648631, job `tracker` |
+| `tracker-worker` | `cuatro-portfolio-tracker-worker-1` | 2026-12-10T03:57:17Z | running (no healthcheck) | the same | the same |
+
+Read with `docker ps` and `docker inspect` (image id, state, health and start); the `cuatro-portfolio` project held no stopped
+tracker or tournament container. The listing was `docker ps -a` limited to the `cuatro-portfolio` compose project. From
+`/home/deploy/cuatro-portfolio` the read ran these read-only commands, and action 9's, which is
+`ops/traefik-cutover.md` row 9's command, verbatim:
+
+```bash
+git rev-parse HEAD; git status --porcelain | wc -l; uptime
+docker version --format '{{.Server.Version}}'; docker compose version --short; docker rollout --version
+docker ps -a --filter label=com.docker.compose.project=cuatro-portfolio --format '{{.Names}} {{.Image}} {{.Status}}' | grep -E 'tracker|tournament'
+docker ps -aq --filter label=com.docker.compose.project=cuatro-portfolio | while read -r c; do docker inspect --format '{{.Name}} {{.Image}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} started={{.State.StartedAt}}' "$c"; done | grep -E 'tracker|tournament'
+docker ps --filter label=com.docker.compose.service=anchor-app --format '{{.Names}} {{.Image}} {{.Status}}'
+docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.CreatedAt}}' | grep -E 'luigiespinosa/(tracker|tournament)'
+grep -c 'HOSTNAME=0.0.0.0' docker-compose.yml
+tail -n 1 /home/deploy/backups/estate-postgres/backup.log | sed -E 's/ (tables|rows|bytes)=[^ ]*//g'
+```
+
+`Image (tracker)` run 48467648631 ran on `push` to `main` at `8227cdcd18f7d687a26bdcf520e2d12a7f0e29cd`, PR #105's
+merge at 2026-12-10T03:52:15Z, with conclusion success; the digest is its `tracker` job's `docker push` line, and
+`ops/routing-inventory.md` § Image identity, amended 2026-12-18, is where to read why an image id can be compared
+with a pushed digest.
+
+R20 (`ops/restyle-floor.md`) left `cuatro-portfolio-tracker-5` on 2026-10-17, and each `docker rollout` takes the
+next number (§ Demo migration run); whether a failed attempt takes one too was not read. So, by inference, `-7` means at least one more rollout or attempt
+between 2026-10-17 and 2026-12-10, and the `a773c9f` images on the box suggest it went onto `a773c9f`; neither was
+read. No record says who ran the rollout of 2026-12-10 or whether its two migrations ran. What the readings of
+2026-12-18 show of it: the containers healthy or running, the public GETs and the monitors unbroken, and no
+migration to apply.
+
+- **The box.** Checkout `d2b7bf90bb12859aa8749363cf32f59c65594d34`, 0 changed paths (`Deploy` run 49138773766,
+  `push` on `main` at that sha, success); up 61 days, load average `0.34, 0.30, 0.25`; Docker 29.6.2, Compose
+  5.3.1, `docker-rollout version v0.14`; the Hub `cuatro-portfolio-anchor-app-21` on `hub:d2b7bf9...`, healthy.
+- **What `8227cdc` carries for the tracker**, from git: next 15.5.29, as `a773c9f` does, and sharp 0.35.5
+  (`3e862eb`), one of PR #105's dependency updates; the tracker has others, not listed here. No tracker migration
+  after `3f8a12e`, whose rollout read "No pending migrations to apply." in both
+  schemas (`ops/restyle-floor.md` R20).
+- **At `a773c9f`**, `Image (tracker)` run 44801282755 (`push` on `main` at
+  `a773c9fb332a1e2f2a0d4f323fe9ad52caa0f09f`, success) pushed
+  `sha256:7eee7da272a14862e50cda8e751c4ad25b55b11ffd11e07919e5d5fd8de9c53e`.
+- **Older images on the box**, with others under older tags: the three `a773c9f` images, ids
+  `7eee7da272a1` (the tracker's, above), `37583ceaadbf` (the tournament's) and `22bb47e61ddd` (its worker's), and the three `3f8a12e` images, ids
+  `c4272d151266` (the tracker's), `d0d7f69d3d9a` (the tournament's) and `e9de31c3a593` (its worker's).
+- **The estate Postgres's nightly dump** (`ops/postgres-backup.md`), `backup.log`'s last line with its counts
+  left out: `ts=2026-12-18T03:15:31Z databases=4 dumps=ok offsite=ok-f39f6c17 forget=ok check=ok
+  roundtrip=sha256-match restore=verified prune=removed-12-aged-over-14-whole-days exit=0`.
+- **From the workstation**, at 08:08:36Z and 08:26:18Z, alike: `https://tracker.cuatro.dev/` 307 to
+  `/login?callbackUrl=%2F`, `/login` 200, `/api/health` 200, `/api/ready` 200 with `db` and `redis` `ok`, and
+  `https://cuatro.dev/` 200. The `/api/health` uptime puts the server's start at 2026-12-10T03:57Z.
+- **UptimeRobot**, read only at about 08:10Z and 08:27Z: monitor 803750023 (`tracker.cuatro.dev`) UP for 61 days
+  19 hours, so the 2026-12-10 rollout raised no incident.
+
+Not run, since nothing rolled: a migration, a rollout, a probe from Traefik.
+
 ## Pending Operator actions
 
 | # | Action | Note | Completed (UTC) |

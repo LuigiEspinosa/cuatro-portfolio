@@ -5,8 +5,10 @@
 # runbook's step 4 starts this file's service, the box runs Story 4-2's 8443 instance.
 #
 # Not a service of the Anchor's `docker-compose.yml`: that file's suite forbids published ports, and this
-# stack is started by hand from `ops/caddy-retirement.md`, never by a deploy. Run from the checkout:
+# stack is started by hand from `ops/caddy-retirement.md`, never by a deploy. The first start, run from the
+# checkout:
 #   docker compose -f ops/traefik/compose.yml up -d
+# A running service moves to a new image only by `ops/traefik-cutover.md` § Later releases.
 #
 # The service is `ingress`, not `traefik`: Story 4-2's 8443 instance was this project's `traefik` service, and
 # the new one had to run beside it while the Origin Rules were deleted one at a time, so the two needed
@@ -18,9 +20,10 @@ name: traefik
 
 services:
   ingress:
-    # Exact patch pinned: v3.7.13 was current on 2026-09-30 (`gh api repos/traefik/traefik/releases`,
-    # re-read by Story 4-2 after Story 4-1's refresh).
-    image: traefik:v3.7.13
+    # Exact patch pinned: v3.7.23, published 2026-12-17, was the latest v3.7 patch on 2026-12-20
+    # (`gh release list` for traefik/traefik), and Docker Hub carries `traefik:v3.7.23`. A later patch reaches
+    # the box by `ops/traefik-cutover.md` § Later releases.
+    image: traefik:v3.7.23
     ports:
       # Every address, both families. The origin firewall admits Cloudflare's ranges only on 80 and 443
       # (`/usr/local/sbin/cf-origin-firewall.sh`). Host and container port are the same number on purpose:
@@ -62,9 +65,11 @@ services:
   # `--profile forward-auth`. It stores nothing: the session is an encrypted cookie in the browser. The
   # values come from the gitignored `.env` by interpolation, and an empty one stops it at start.
   forward-auth:
-    # v7.15.5, 2026-10-01, the first release outside GHSA-63jm-59jj-478j and GHSA-wr5q-7wxw-x568 (both
-    # critical). MIT. Pinned by the multi-platform index digest, read 2026-10-02.
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.5@sha256:8498b0d0ef0a7b29686414000a08aee467f02d0299c9ed1e006a8f33fc017916
+    # v7.15.6, published 2026-11-05, the latest 7.15 release on 2026-12-18 (`gh release list` for
+    # oauth2-proxy/oauth2-proxy). MIT. Pinned by the multi-platform index digest quay.io's registry API
+    # answered for `manifests/v7.15.6` on 2026-12-18, as its `Docker-Content-Digest`. A later release
+    # reaches the box by `ops/traefik-cutover.md` § Later releases.
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
     profiles: [forward-auth]
     environment:
       OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
