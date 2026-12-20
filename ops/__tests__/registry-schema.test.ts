@@ -277,7 +277,10 @@ describe('the committed Registry', () => {
     // 2026-10-17: `list-wheel` and `digital-library` declare `token_contract`
     // 2.0.0 once their adoption on `main` was observed and recorded in
     // `ops/contract-adoption.md` (DW-347, DW-351), a value change and so a minor.
-    expect(committed.contract_version).toBe('1.11.0');
+    // 1.12.0 from 2026-12-20: `cuatro-portfolio`'s `tech` names Traefik, the
+    // edge that runs, in Caddy's place (Operator ruling 2026-12-04), a value
+    // change and so a minor.
+    expect(committed.contract_version).toBe('1.12.0');
     expect(Array.isArray(committed.applications)).toBe(true);
     expect(committed.applications.length).toBeGreaterThan(0);
     // The one entry rule the schema deliberately left open until there were
