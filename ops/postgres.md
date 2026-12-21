@@ -58,7 +58,7 @@ The tournament's store is Supabase Cloud, off the box (§ The tournament stays o
 | Fact | Value | Kind |
 |---|---|---|
 | Project, service, container | `postgres`, `estate-postgres`, `postgres-estate-postgres-1` | Decision |
-| Image | `postgres:18.6-trixie` | Decision: 18.6 is the newest 18 on 2026-09-30 (Docker Hub, pushed 2026-09-24); `-trixie` pins glibc, whose collation changes silently invalidate text indexes under a live volume |
+| Image | `postgres:18.6-trixie` | Decision: 18.6 is the newest 18 on 2026-09-30 (Docker Hub, pushed 2026-09-24); `-trixie` pins glibc, whose collation changes silently invalidate text indexes under a live volume. **Amended 2026-12-21:** the decision is now `postgres:18.7-trixie`, pinned on `main` since `a11a77b` (§ Minor releases). **Observed** 2026-12-21: the instance runs 18.6 again since 02:06:24Z, after its restart onto 18.7 rolled back (§ Minor release run, 2026-12-21) |
 | Connections | `max_connections=100`, set on the command line; `superuser_reserved_connections` left at 3 | Decision |
 | Data | named volume `postgres_pgdata` at `/var/lib/postgresql` (the 18 image keeps its cluster under `18/docker` there) | Decision |
 | Init | `ops/postgres/init/10-consumers.sh`, run once by the image on an empty volume | Decision |
@@ -349,7 +349,10 @@ the image line in `ops/postgres/compose.yml`, `IMAGE` in `ops/postgres-restore-v
 commit, since no deploy starts this stack. From that commit's merge until step 3, nothing runs `$P up`, which
 would restart the instance onto the new release outside these checks. A major release changes the on-disk
 format and is not this section, and neither is a change of the image's Debian base (`-trixie`), which moves the
-C library under the volume.
+C library under the volume. **Amended 2026-12-21:** steps 1 to 3, the rollback with its rebuild without
+`--concurrently`, and step 5 have now run on the box (§ Minor release run, 2026-12-21), which proved step 2's
+expected output and step 3's collation check wrong, both corrected; the step 5 precondition and page-view line
+are corrected from § Umami rollout run, 2026-12-20; steps 4 and 6 have not run there.
 
 **The first release reading, 18.7's**, taken from its release notes on 2026-12-18, of the kind step 7 records
 for each later release: no dump or restore from an earlier 18; after updating, reindex btree indexes on
@@ -369,7 +372,8 @@ rebuilt by hand.
   anything they ask after updating that step 4 does not cover is added to this section by that commit.
 - Step 3 starts between 05 and 40 minutes past an hour, which it checks, so the restart and step 4's reindex
   fall between the hourly demo resets at minute 0 (`ops/demo-principal.md` § The scheduler).
-- The Operator is at a browser for step 5's page view.
+- The Operator is at hand to approve the run, and step 5's page view comes from the fresh browser that step
+  names (corrected 2026-12-21: this line had the Operator at a browser for it; § Minor release run, 2026-12-21).
 
 On the box as `deploy`, from a file, never piped into `ssh` (`up` would read the rest of a piped script as its
 input). Steps 1 to 4 and step 5's first block run as one file or one file each, and the rest after the page
@@ -425,7 +429,8 @@ database's name is printed by the shell rather than joined in SQL, and a query t
    ```bash
    $P pull estate-postgres
    ```
-   `estate-postgres` pulled.
+   The image, by its reference, `Pulled` (corrected 2026-12-21: the box's Compose names the image, not the
+   service, § Minor release run, 2026-12-21).
 3. **Restart onto the new release, and verify it.** The database is down from compose's `Recreate` to its
    `Healthy`, and a consumer's request that needs it fails meanwhile. `--timeout 60` gives the old server time
    to shut down cleanly; a forced stop would cost only a crash recovery:
@@ -435,14 +440,15 @@ database's name is printed by the shell rather than joined in SQL, and a query t
    date -u +%FT%TZ | tee "$W/RESTARTED"
    docker inspect -f '{{.Config.Image}} {{.State.Health.Status}}' "$S" | grep -xF "$NEW healthy"
    docker exec "$S" psql -X -U postgres -Atc 'show server_version'
-   docker exec "$S" psql -X -U postgres -d postgres -At -c 'select datname, datcollversion, pg_catalog.pg_database_collation_actual_version(oid) from pg_catalog.pg_database' | awk -F '|' '$2 != $3 { n++; print $1 } END { print n + 0; exit (n > 0) }'
+   docker exec "$S" psql -X -U postgres -d postgres -At -c 'select datname, datcollversion, pg_catalog.pg_database_collation_actual_version(oid) from pg_catalog.pg_database where datcollversion is not null' | awk -F '|' '$2 != $3 { n++; print $1 } END { print n + 0; exit (n > 0) }'
    uptime
    ```
    Nothing from the minute's guard, which stops the file outside the window before the restart (run step 3 again
    from its own file once inside it); compose's lines for the container, the last `Healthy`; the time,
    kept as `RESTARTED`; the new reference and `healthy`; the new release's version, for the record; `0`, no
    database whose collation the image's C library now versions differently, any that does named above the
-   count; the load average. A failure in this step, the 300 seconds running out included, is the rollback
+   count (corrected 2026-12-21: `initdb` leaves `template0` with no recorded version, which Postgres never checks,
+   so the query leaves out such a database; § Minor release run, 2026-12-21); the load average. A failure in this step, the 300 seconds running out included, is the rollback
    below; a count above `0` means the C library moved under the volume, which the `-trixie` pin exists to
    prevent. From step 4 on the new release serves: a failure there comes back before anything else, and is not
    the rollback.
@@ -482,8 +488,11 @@ database's name is printed by the shell rather than joined in SQL, and a query t
    (a `503` is retried, for a pooled connection the restart closed, and a fault in Redis alone does not stop the
    file); `302`, `cs-tracker` answering through Traefik; `cs_tracker` with one or more sessions, waited for up
    to a minute while its pool reconnects, which shows `cs-tracker` back on its database; each consumer database
-   with its sessions (`cuatro_finance` reads `0` while finance is placed nowhere); the load average. Then the
-   Operator loads `https://cuatro.dev` in a private window, and on the box:
+   with its sessions (`cuatro_finance` reads `0` while finance is placed nowhere); the load average. Then a
+   fresh browser loads `https://cuatro.dev` and scrolls to the Suite Directory, such as a headless Playwright
+   visit with a desktop Chrome user agent, since Umami drops one it reads as a bot, whose two `POST /api/send`
+   answer 200 (corrected 2026-12-21: no beacon from the Operator's private window reached the server on
+   2026-12-20, § Umami rollout run, 2026-12-20), and on the box:
    ```bash
    docker exec "$S" psql -X -U umami -d umami -Atc "select pg_catalog.count(*) from public.website_event where event_type operator(pg_catalog.=) 1 and created_at operator(pg_catalog.>) '$(cat "$W/RESTARTED")'" | grep -vx 0
    uptime
@@ -528,6 +537,77 @@ rebuild. If step 6 ran, `install -m 0700 "$W/postgres-backup.sh" "$W/postgres-re
 restore check runs `OLD` again, as the instance does. Then step 5. If the override's `up` fails, stop: keep `$W`, write nothing to the volume, and bring the error back.
 Until the retry, every `up` of `estate-postgres` runs through the override, since a plain `$P up` moves it
 forward again. Never `down -v`, which deletes every consumer's data. Record the rollback as step 7 does.
+
+## Minor release run, 2026-12-21
+
+**Observed 2026-12-21 on the box as `deploy` (re-entry step 3d), run by the orchestrator with the Operator's
+yes, which covered the rollback and step 5's page view from a Playwright visit the orchestrator ran.** Each step
+ran as in § Umami rollout run, 2026-12-20. Preconditions: `main` at `571b7873684f11cfb6681bfd40e9f7d0a4b6a228`
+with no pull request into it open (read 01:33:50Z and 03:34:53Z), the box checkout on that sha (01:34:12Z), and the workflows on
+that sha as § Umami rollout run, 2026-12-20 names them. The release's reading is 18.7's above. **The release did
+not stay: step 3's collation check stopped the file, the rollback ran at once, and the check proved to be at
+fault.**
+
+- **The references.** `OLD` `postgres:18.6-trixie`; `NEW` `postgres:18.7-trixie`.
+- **Step 1**, 01:57:06Z: `NEW`; nothing from the two guards; `running healthy`; `load15 0.19`;
+  `18.6 (Debian 18.6-1.pgdg13+2)`; `cs_tracker 0 0`, `cuatro_finance 0 0`, `cuatro_tracker 0 0`, `postgres 0 0`,
+  `template1 0 0` and `umami 0 0`; the backup's line, its counts left out,
+  ```
+  postgres-backup ts=2026-12-21T01:57:29Z databases=4 dumps=ok offsite=ok-0fb5818f forget=ok check=ok roundtrip=sha256-match restore=verified prune=removed-0-aged-over-14-whole-days exit=0
+  ```
+  then `OLD` through the override; `1`; `cs-tracker-app-13`, `cuatro-portfolio-anchor-umami-1`,
+  `cuatro-portfolio-tracker-7`, `cuatro-portfolio-tracker-worker-1` and `postgres-estate-postgres-1`; load average
+  `0.69, 0.33, 0.23`.
+- **Step 2**, 01:57:45Z to 01:58:01Z: 192 lines of layer progress, from `Image postgres:18.7-trixie Pulling` to
+  `Image postgres:18.7-trixie Pulled`, exit 0. Compose names the image, not the service: step 2's text above is
+  corrected.
+- **Step 3**, 02:05:35Z, after the load read `0.20 0.25 0.25` at 02:05:30Z: nothing from the minute's guard;
+  compose `Recreate` to `Healthy`; `RESTARTED=2026-12-21T02:05:41Z`; `NEW` and `healthy`;
+  `18.7 (Debian 18.7-1.pgdg13+5)`; then the collation check printed `template0` and `1`, and the file stopped
+  there, exit 1, before its `uptime`.
+- **The rollback, at once**, 02:06:23Z: `OLD`; compose `Recreate` to `Healthy`; `RESTARTED=2026-12-21T02:06:30Z`;
+  `OLD` and `healthy`; `18.6 (Debian 18.6-1.pgdg13+2)`. The 18.7 container had run from 02:05:35Z at the
+  earliest; the 18.6 one started at 02:06:24Z. Step 4 had not run, so no index was left to drop. Step 3's count
+  being above `0`, every index was rebuilt without `--concurrently`, 02:06:49Z to 02:06:53Z:
+  `reindexdb: reindexing database` for each of `cs_tracker`, `cuatro_finance`, `cuatro_tracker`, `postgres`,
+  `template1` and `umami`, exit 0. Step 6 had not run, so no script was reinstalled.
+- **Step 5, after the rollback**, 02:07:04Z: nothing from `diff`; nothing from the restart check; `"db":"ok"`;
+  `302`; `cs_tracker 13` after the wait, then `cs_tracker 13`, `cuatro_finance 0`, `cuatro_tracker 1` and
+  `umami 1`; load average `0.30, 0.26, 0.25`. A Playwright visit as in § Umami rollout run, 2026-12-20, from
+  02:07:13Z, its two `POST /api/send` answered 200; the count at 02:07:34Z `1`; load average `0.19, 0.23, 0.24`.
+  That third test visit, a page view and, by its second `POST /api/send` after the scroll, a `suite-reach`, stays
+  in production analytics: leave it out of any reading.
+- **What the consumers met**, 02:05:35Z to 02:06:53Z. The database refused connections under 7 seconds for the
+  restart, from the step's start to `RESTARTED`, and under 8 for the rollback, 02:06:23Z to 02:06:30Z; then the
+  rebuild, 02:06:49Z to 02:06:53Z, held each table's writes, and reads through each index, while its indexes
+  rebuilt. The daemon's events had left its buffer by 02:08:28Z, so each restart's window is bounded by its
+  step's start rather than read.
+- **Why step 3 stopped, read-only on 18.6.** At 02:07:47Z every database but `template0` recorded `2.41` and
+  read `2.41` from the C library (`ldd` printed `GLIBC 2.41-12+deb13u4`); `template0` recorded no version.
+  PostgreSQL's source at `REL_18_6` shows why: `make_template0` in `src/bin/initdb/initdb.c` runs
+  `UPDATE pg_database SET datcollversion = NULL WHERE datname = 'template0'`, and `CheckMyDatabase` in
+  `src/backend/utils/init/postinit.c` compares versions only when one is recorded. On 18.7 the check named
+  `template0` alone, so every other database matched there too: the C library did not move. At 02:10:23Z the
+  corrected line, which leaves out a database recording no version, printed `0`; at 02:10:35Z the line as `main`
+  carries it printed `template0` and `1`, exit 1, on 18.6 as well.
+- **The corrected line, planted.** Read-only, at 02:25:00Z it was fed one extra row recording `2.40` against
+  `2.41`, and named that row and printed `1`, exit 1; at 03:20:35Z, with every row its filter keeps given a
+  planted recorded version, it named the six databases that record one and printed `6`, exit 1, so the filter
+  drops `template0` alone. Step 3's line and its text above are corrected, dated with this run, and the Operator
+  ruled the corrected check in on 2026-12-21.
+- **The images**, read 02:25:00Z: `postgres:18.7-trixie` is
+  `sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579`, created 2026-12-19T02:31:34Z, and
+  `postgres:18.6-trixie`, which the instance runs,
+  `sha256:5a5a84b19854a9ffaa54082c166ff4ec27473a361e496e5ea167f298f2da9722`, created 2026-09-19T00:36:15Z.
+- **Afterwards**, 02:08:30Z: every box hostname answered from the workstation as at 2026-12-20T16:24Z. The
+  night's backup at 03:15:26Z ran on 18.6, `restore=verified` and `exit=0` (read 03:20:35Z).
+- **The retry** is a new run in a later session, with the Operator's yes (the Operator, 2026-12-21). Before its
+  files are cut, `main` carries this record's correction to step 3, and the box's checkout is on that `main`: a
+  merge that changes only Markdown starts no Deploy, so a Deploy run is dispatched on it first.
+
+`/home/deploy/postgres-rollout` keeps `rollback.yml`, naming `OLD`, the two saved scripts, `consumers` and the
+rollback's `RESTARTED`. Until the retry, every `up` of `estate-postgres` runs through that override, since the
+checkout's `ops/postgres/compose.yml` pins 18.7.
 
 ## Moving a consumer
 

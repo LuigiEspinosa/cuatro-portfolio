@@ -1489,6 +1489,13 @@ Umami). So the 2026-08-24 conclusion that an id here is not a registry digest wa
 images; that a `RepoDigests` entry cannot tell a pulled image from a built one is not affected. `RepoDigests` was
 not re-read.
 
+**Amended 2026-12-21 (re-entry step 3d, run 2):** `postgres-estate-postgres-1` still runs `postgres:18.6-trixie`,
+image id `sha256:5a5a84b19854a9ffaa54082c166ff4ec27473a361e496e5ea167f298f2da9722`, started again on it at
+02:06:24Z after `postgres:18.7-trixie`, pulled that day as
+`sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579`, was healthy on it by 02:05:41Z.
+`/home/deploy/postgres-rollout/rollback.yml` holds it there, and until the retry every `up` of `estate-postgres`
+names that file (`ops/postgres.md` § Minor release run, 2026-12-21).
+
 #### `cs-tracker:latest` is built on the box, and the estate-wide claim is now exact
 
 The record previously left `cs-tracker:latest` "ambiguous". It is not ambiguous. The intended

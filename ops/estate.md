@@ -321,7 +321,9 @@ ready since 2026-09-30T22:16:04Z. Its databases `umami`, `cuatro_tracker`, `cs_t
 old database. Its nightly dump (03:15) goes offsite by restic to the R2 bucket `cuatro-postgres-backups`,
 proved by restore on every run. It is a database, not an application, and takes no row or `placements`
 entry. Readings in `ops/postgres.md` § Placement run, 2026-09-30 and `ops/postgres-backup.md` § First run,
-2026-09-30.
+2026-09-30. **Amended 2026-12-21 (re-entry step 3d):** it still runs `postgres:18.6-trixie`, held there by the
+rollback's override until a retry: a restart onto 18.7 that day rolled back within a minute (`ops/postgres.md`
+§ Minor release run, 2026-12-21).
 
 **Amended 2026-09-30 by Story 4-3.** No row changes. `wheel.cuatro.dev` is served by Traefik through a
 Cloudflare Origin Rule (ruleset `518ad07108bc402fa36ad71fe1e76862`, rule
