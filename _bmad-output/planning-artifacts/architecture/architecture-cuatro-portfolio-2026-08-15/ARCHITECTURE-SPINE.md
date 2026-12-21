@@ -279,7 +279,7 @@ Verified 2026-08-15. The code owns these once it exists; AD-22 governs when they
 | Name | Version |
 | --- | --- |
 | Ubuntu (VPS) | 24.04 LTS |
-| Traefik | v3.7.13 (was v3.7.10; re-verified 2026-09-30 under AD-22, `ops/settled-inputs-refresh.md`) |
+| Traefik | v3.7.13 (was v3.7.10; re-verified 2026-09-30 under AD-22, `ops/settled-inputs-refresh.md`). Amended 2026-12-21: `main` pins v3.7.23 since `f5fa2ab`, from re-entry step 3b's release reading, and the box runs it since 2026-12-21 (`ops/traefik-cutover.md` § Later release run, 2026-12-21) |
 | PostgreSQL | 18.6, the greenfield target (decided 2026-09-30 under AD-22 by Story 4-1: 19 was at Beta 4 with GA planned for October 2026; `ops/settled-inputs-refresh.md`). Amended 2026-12-21: `main` pins 18.7 since `a11a77b`, and the box runs 18.6 after its restart onto 18.7 rolled back (`ops/postgres.md` § Minor release run, 2026-12-21) |
 | restic | 0.19.1 |
 | docker-rollout | v0.14 |

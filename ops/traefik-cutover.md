@@ -970,7 +970,9 @@ oauth2-proxy's by tag and index digest with the pin `ops/__tests__/traefik-confi
 this section, run by hand once `main` carries that commit, since no deploy starts this stack. From that
 commit's merge until steps 3 and 4 run theirs, nothing runs a plain `$T up`, which would recreate a service
 onto its new image outside these checks: the dashboard's break-glass takes the form given after the shared
-lines. A new minor line (Traefik 3.8, oauth2-proxy 7.16) is not this section.
+lines. A new minor line (Traefik 3.8, oauth2-proxy 7.16) is not this section. **Amended 2026-12-21:** steps 1 to 4
+have now run on the box for v3.7.23 and v7.15.6 (§ Later release run, 2026-12-21), which proved step 2's expected
+output wrong, corrected; the rollback has not run there.
 
 **The first release reading, v3.7.23's and v7.15.6's**, taken on 2026-12-18 and 2026-12-20 from Traefik's
 release notes and migration guide for v3.7.14 to v3.7.23 and oauth2-proxy's notes for v7.15.6, against this
@@ -1094,7 +1096,8 @@ $T -f "$W/running.yml" up -d --wait --wait-timeout 300 ingress
    docker run --rm --network none "$NEW_INGRESS" version | awk -v v="${NEW_INGRESS##*:v}" '$1 == "Version:" { print; ok = ($2 == v) } END { exit !ok }'
    uptime
    ```
-   `ingress` and `forward-auth` pulled; the probe image, so step 3 pulls nothing; oauth2-proxy's version line
+   each image reported by its reference and `Pulled` (corrected 2026-12-21: the box's Compose names the image, not
+   the service, § Later release run, 2026-12-21); the probe image, so step 3 pulls nothing; oauth2-proxy's version line
    with its tag, and Traefik's `Version:` line with its tag less the `v`, each image stating the release its pin
    names; the load average. A failure here changes nothing that runs: a failed pull is run again, and an image
    that states another release is brought back.
@@ -1184,6 +1187,66 @@ oauth2-proxy reads it at startup; the break-glass above restores basic auth mean
 `up` of either service runs through the override, `$T -f "$W/rollback.yml"`, since a plain `$T up` moves it
 forward again. Record the rollback as step 5 does.
 
+### Later release run, 2026-12-21
+
+**Observed 2026-12-21 on the box as `deploy` (re-entry step 3d), run by the orchestrator with the Operator's
+yes, which covered the rollback of both services; the Operator signed in to the dashboard after step 3 and opened
+each public hostname after step 4.** Each step ran as in `ops/postgres.md` § Umami rollout run, 2026-12-20.
+Preconditions: `main` at `571b7873684f11cfb6681bfd40e9f7d0a4b6a228` with no pull request into it open (read
+04:00:43Z and 14:50:22Z), and the box checkout on that sha. On that sha `Deploy` run 50648263743 and `CI` run
+50648263701 succeeded, `ci.yml`'s `traefik-routes` and `provider-swap` jobs among CI's, and the other workflows
+read on it are named, with their conclusions, in that record, the `Registry verification` push run's failure among
+them. Every public hostname answered from the workstation as at the baseline at 04:00:51Z, before step 1. The quiet
+hour was the Operator's choice, right after run 2's commit; the nightly backup hour moved it past 04:00Z, and the
+Operator's yes at about 14:49Z set it. The release's reading is v3.7.23's
+and v7.15.6's above. Both projects' advisories were read again on 2026-12-21, in full at 15:11:01Z
+(`gh api --paginate repos/<project>/security-advisories`): 105 for Traefik, the newest published 2026-12-18, and 15
+for oauth2-proxy, the newest 2026-10-01. By each one's vulnerable range and patched version none leaves either
+new version affected, and the one carrying neither, oauth2-proxy's of 2020-01-29, names a fix that v5.0.0
+shipped.
+
+- **The references.** `OLD_INGRESS` `traefik:v3.7.13`; `OLD_AUTH`
+  `quay.io/oauth2-proxy/oauth2-proxy:v7.15.5@sha256:8498b0d0ef0a7b29686414000a08aee467f02d0299c9ed1e006a8f33fc017916`;
+  `NEW_INGRESS` `traefik:v3.7.23`; `NEW_AUTH`
+  `quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048`.
+- **Step 1**, 14:50:04Z: `main`'s full sha; the two new and the two old references; nothing from the guards;
+  `running healthy` and `running`; `load15 0.23`; `dashboard, no session 302`; each hostname with its `https` and
+  `http` status, every `http` one `301`: `analytics.cuatro.dev 200`, `cs-tracker.cuatro.dev 302`, `cuatro.dev 200`,
+  `dns01-probe.scratch.cuatro.dev 418`, `library.cuatro.dev 302`, `tournament.cuatro.dev 200`,
+  `tracker.cuatro.dev 307`, `wheel.cuatro.dev 200` and `www.cuatro.dev 301`, the eight public ones as FA4's table
+  has them and the scratch hostname's `418` as `ops/traefik-routes.sh` holds it; the scratch
+  certificate, `issuer=C = US, O = Let's Encrypt, CN = YR1`, `notBefore=Nov 30 12:00:30 2026 GMT`,
+  `notAfter=Feb 28 12:00:29 2027 GMT`, and the Origin CA pair, `CN = CloudFlare Origin Certificate`,
+  `notAfter=Aug 13 17:15:00 2041 GMT`, each `Certificate will not expire`; `1` and `1`; the two old references
+  through the override; load average `0.27, 0.20, 0.23`; the work folder
+  `/home/deploy/traefik-rollout-v3.7.23-v7.15.6`.
+- **Step 2**, 14:50:27Z: 191 lines of pull progress, each image reported by its reference and `Pulled` (step 2's
+  text above is corrected); for the probe image, `Status: Image is up to date`;
+  `oauth2-proxy v7.15.6 (built with go1.26.10)`; `Version:      3.7.23`; load average `0.88, 0.34, 0.27`.
+- **Step 3**, **`S3=2026-12-21T14:50:49Z`**: compose `Recreate` to `Healthy`; `NEW_AUTH` and `running`; `OK`;
+  `0`; `dashboard, no session 302`; load average `0.76, 0.34, 0.27`. The container started at 14:50:50Z. Then the
+  Operator, through the tunnel, in fresh browser profiles: the Owner signed in and reached the dashboard, and
+  another account of the issuer was refused with `403`.
+- **Step 4**, at load15 `0.29` (14:52:57Z): the old reference; the hostnames and the certificates as step 1
+  printed them; **`S4=2026-12-21T14:53:03Z`**; compose `Recreate` to `Healthy`; `traefik:v3.7.23 healthy`; `0`;
+  nothing from either `diff`; `dashboard, no session 302`; the warnings: `TLS options "default"` twice, the
+  doubling's cause not read, and `Servers transport "default@internal"` once, each the post-quantum key exchange
+  warning the release reading expects, and three others, brought back to the orchestrating session rather than
+  quoted here; load average `0.92, 0.47, 0.33`. The new container started at 14:53:05Z. Every hostname's refusal
+  fell between `S4`, printed before the `up`, and the `uptime` after `Healthy` at 14:53:12Z; no probe ran during
+  the recreate, so how long it lasted was not measured (FA4's run measured under a second). From the workstation
+  at 14:53:28Z every public hostname answered through
+  Cloudflare as at 2026-12-20T16:24Z, and the Operator opened each public hostname in a browser: each answered as
+  usual, with no `52x`.
+- **Afterwards**, 14:55:30Z: `traefik-ingress-1` on `traefik:v3.7.23`, `running healthy`, and
+  `traefik-forward-auth-1` on `NEW_AUTH`, `running`, each with `0` restarts; load average `0.50, 0.50, 0.36`.
+- **The scratch certificate's next renewal**, the first under the lego v3.7.23 carries (v5.10.3, by
+  `_bmad-output/implementation-artifacts/spec-re-entry-3b-u4-traefik-3-7-23-oauth2-proxy-7-15-6.md`): about 2027-01-29, 30 days before its `notAfter`, if v3.7.23 keeps the 720-hour window v3.7.13 logged
+  (`ops/monitoring.md`), which this run did not read. Pending Operator action 10 repeats action 9's read after it.
+
+No rollback ran. `/home/deploy/traefik-rollout-v3.7.23-v7.15.6` keeps `rollback.yml`, naming both old
+references, `hosts`, `cert` and `sha`.
+
 ## Pending Operator actions
 
 | # | Action | Note | Completed (UTC) |
@@ -1197,6 +1260,7 @@ forward again. Record the rollback as step 5 does.
 | 7 | **Confirm or overrule Story 4-3's decisions** in § Moving wheel.cuatro.dev: this record rather than a new one, no routing change and no change in `list-wheel`, wheel before the apex, and KV-1's `list-wheel` half left open with its closer in DW-308 | The Story 4-3 spec's Design Notes carry the reasoning. **2026-09-30:** the Operator was present for the run and has overruled nothing; this waits on an explicit word. **2026-10-01:** the Operator's word, given before Story 4-11's retirement run, "We can do whatever you recommend for each item", recorded as confirmation of every decision as written | 2026-10-01 |
 | 8 | **Run § Moving wheel.cuatro.dev steps 1 to 5**, after actions 1 to 4 here and the refresh record's action 4 (the origin rules token), and before action 6 | Step 3 creates the origin-rules entrypoint if none exists; step 5 amends `ops/routing-inventory.md` and `ops/estate.md`. Ran from 22:21Z, the entrypoint created with the one rule at 22:31:15Z: § Cutover run, wheel.cuatro.dev | 2026-09-30 |
 | 9 | **Re-read the scratch certificate after 2026-11-29**, as `deploy` on the box: `echo \| openssl s_client -connect 127.0.0.1:443 -servername dns01-probe.scratch.cuatro.dev 2>/dev/null \| openssl x509 -noout -issuer -subject -dates` (443 and `traefik-ingress-1` since Story 4-11; step 7 read it on 8443) | Added 2026-10-01 by Epic 4 retrospective action 8 (finding L5): the first renewal on the box is due from about 2026-11-29 (§ Cutover run, step 7), and no monitor can see the scratch hostname. **Owner: the Operator. Trigger: the date.** A `notBefore` later than `Sep 30 20:53:47 2026 GMT` proves the box renewed; the same `notBefore` after about 2026-12-01 is a finding, filed with `docker logs traefik-ingress-1 2>&1 \| grep -i acme`. Read-only at 2026-10-01T07:21Z: `notBefore=Sep 30 20:53:47 2026 GMT`, `notAfter=Dec 29 20:53:46 2026 GMT`, served on 443 | 2026-12-18T08:14:16Z, read-only as `deploy` in the box read (`ops/tracker-cutover.md` § What the tracker runs, read 2026-12-18): the row's command verbatim, exit 0, printed `issuer=C = US, O = Let's Encrypt, CN = YR1`, `subject=CN = dns01-probe.scratch.cuatro.dev`, `notBefore=Nov 30 12:00:30 2026 GMT` and `notAfter=Feb 28 12:00:29 2027 GMT`. **The box renewed:** the `notBefore` is later than `Sep 30 20:53:47 2026 GMT` |
+| 10 | **Re-read the scratch certificate after 2027-01-29**, as `deploy` on the box, with action 9's command | Added 2026-12-21 by re-entry step 3d (§ Later release run, 2026-12-21): v3.7.23 moved lego, and the scratch certificate's first renewal under it is due from about 2027-01-29, 30 days before its `notAfter` of `Feb 28 12:00:29 2027 GMT`. **Owner: the Operator. Trigger: the date.** A `notBefore` later than `Nov 30 12:00:30 2026 GMT`, read while `docker inspect -f '{{.Config.Image}}' traefik-ingress-1` still prints `traefik:v3.7.23`, proves the new client renewed; the same `notBefore` after about 2027-01-31 is a finding, filed with `docker logs traefik-ingress-1 2>&1 \| grep -i acme`, which also shows the renewal window v3.7.23 logs | |
 
 **Maintaining this file.** When an action is performed, replace its cell with the ISO 8601 UTC date and
 leave the row in place.

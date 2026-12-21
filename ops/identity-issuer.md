@@ -819,7 +819,13 @@ entrypoint, and refuses to start on an empty value (`invalid configuration`, obs
 cookie secret empty). **What it stores: nothing on disk and nothing server-side.** The session store is the
 default cookie store, so the session is an encrypted cookie in the Owner's browser, sealed with
 `TRAEFIK_FORWARD_AUTH_COOKIE_SECRET`. It holds the client secret and that cookie secret in its environment
-and calls only the issuer. Its version is not on AD-22's refresh list (FA6, DW-329).
+and calls only the issuer. Its version is not on AD-22's refresh list (FA6, DW-329). **Amended 2026-12-21:** the image is
+now `v7.15.6`, pinned by its index digest `sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048`,
+on the box since 2026-12-21T14:50:50Z (`ops/traefik-cutover.md` § Later release run, 2026-12-21). Re-read for it:
+MIT and not archived (`gh api repos/oauth2-proxy/oauth2-proxy`, 2026-12-21T15:03:44Z), the project's published
+advisories (the newest published 2026-10-01T09:23:44Z, none since; read in full 2026-12-21T15:11:01Z) and the
+image's own version line. The user it runs as, its
+entrypoint and its refusal of an empty value are carried over from v7.15.5, not re-read.
 
 **Later releases** (added 2026-12-18): a new oauth2-proxy pin reaches the box by `ops/traefik-cutover.md` § Later releases.
 

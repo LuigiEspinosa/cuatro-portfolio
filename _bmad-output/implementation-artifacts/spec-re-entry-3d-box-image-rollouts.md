@@ -40,8 +40,8 @@ baseline_commit: 'e84da79d7ab95015ffe9817d6eb6b550a398069f'
 - [x] The box, read once and read-only after the Operator's yes: checkout HEAD equal to `origin/main`; image, state and health of the four containers (expected 3.4.0, 18.6-trixie, v3.7.13, v7.15.5); load; disk; the storage driver. Stop on a difference. The public hostnames' baseline, from the workstation.
 - [x] Run 1, Umami: the runbook's steps, then `### Umami rollout run, 2026-12-20` after § Later rollouts, and its amendments.
 - [ ] Run 2, Postgres: the runbook's steps, then `## Minor release run` with its date after § Minor releases, and its amendments. Rolled back at step 3 and recorded on 2026-12-21; open until a retry lands 18.7, in a later session (the Operator, 2026-12-21), once `main` carries step 3's correction and the box's checkout is on it.
-- [ ] Run 3, Traefik and oauth2-proxy: the runbook's steps, then `### Later release run` with its date at the end of § Later releases, and its amendments.
-- [ ] Each run, before its commit: a runbook line the box proved wrong is corrected with what was observed; the independent verifier reads the record against the saved output; the gate passes. A pre-existing security finding, tracked privately, takes its dated status lines. Runs 1 and 2: done.
+- [x] Run 3, Traefik and oauth2-proxy: the runbook's steps, then `### Later release run` with its date at the end of § Later releases, and its amendments.
+- [ ] Each run, before its commit: a runbook line the box proved wrong is corrected with what was observed; the independent verifier reads the record against the saved output; the gate passes. A pre-existing security finding, tracked privately, takes its dated status lines. Runs 1, 2 and 3: done.
 
 **Acceptance Criteria:**
 - Given a finished run, when its record is read beside the saved output, then every value matches, dated history is unchanged, and the verifier's verdict is in this spec.
@@ -50,12 +50,13 @@ baseline_commit: 'e84da79d7ab95015ffe9817d6eb6b550a398069f'
 
 ## Implementation Notes
 
-- **Who ran it.** The orchestrating session, with no implementation subagent: the request keeps every subagent off the box. Separate agents only review and verify. The status stays `in-progress` until runs 2 and 3 are recorded.
+- **Who ran it.** The orchestrating session, with no implementation subagent: the request keeps every subagent off the box. Separate agents only review and verify. The status stays `in-progress` until run 2's retry lands 18.7.
 - **Preconditions, 2026-12-20T16:19Z:** local `dev` at `e84da79`, level with `origin/dev`; `9a3d9c5` in `origin/main` at `571b7873684f11cfb6681bfd40e9f7d0a4b6a228`; Deploy and CI green on that sha, CI's `traefik-routes` and `provider-swap` among them (every run named in run 1's record). **`origin/dev` moved during run 1:** a `fetch --all --prune` outside this session took it to `900fc30` (PR #109, a dependency fix touching only `pnpm-lock.yaml` and `pnpm-workspace.yaml`) at 2026-12-21T00:31:00Z. The Operator ruled at about 01:00Z to commit run 1 on `e84da79`, so the push rebases it onto `origin/dev`.
 - **The box read**, 16:28:21Z, from `/tmp`, removed by its own exit trap: the checkout equal to `origin/main`; the four containers on the expected releases, running, the three with a healthcheck healthy; load15 `0.22`; 67G free on `/`; the storage driver, recorded in `ops/routing-inventory.md` § Image identity. Public baseline from the workstation, 16:24:12Z: every box hostname as FA4's table, but `analytics.cuatro.dev/` itself, which Cloudflare answers `403` to a command-line client; its `/api/heartbeat` `200`.
 - **How each step ran.** A script in the session's scratchpad cut each step from the runbook's blob on `origin/main` (CRLF stripped), a second script compared every line with the working tree's section, a one-character plant made it fail, and each file was copied to `/home/deploy`, its sha256 compared there, run under `bash` from `ssh -n`, and removed. The first-line check caught a wrong block index in the Postgres plan before any box step. Through run 1's step 5 the workstation wrote the remote stdout and stderr into one file through two handles, which overwrote some of compose's and Prisma's lines (the record names them); from step 6 on the box merges the two streams before they leave it. Outputs are kept in the scratchpad.
 - **Run 1, Umami**, recorded in `ops/postgres.md` § Umami rollout run, 2026-12-20, with step 3's and step 6's runbook lines corrected and dated. The Playwright visits ran at the Operator's request, from the repository's Playwright 1.62.1 and its installed Chromium, nothing installed; each wrote one page view and one `suite-reach` event to production analytics.
 - **Run 2, Postgres**, recorded in `ops/postgres.md` § Minor release run, 2026-12-21, after run 1's commit: rolled back at step 3 on a false positive of its collation check, with step 2's, step 3's and step 5's runbook lines corrected and dated. One more Playwright visit wrote a page view, and by its second send a `suite-reach` event, at 02:07:13Z.
+- **Run 3, Traefik and oauth2-proxy**, recorded in `ops/traefik-cutover.md` § Later release run, 2026-12-21: both services on the new images, no rollback, the Operator's dashboard sign-in after step 3 and browser pass after step 4. Step 2's pull wording corrected and dated; Pending Operator action 10 added for the scratch certificate's first renewal under the new lego. Three warnings beyond the two the release reading expects are brought back to the orchestrating session in the completion report rather than quoted.
 - **Open inferences.** **I-1.** Step 3's corrected collation check, which leaves out a database recording no collation version, proved on the instance read-only in both directions (the record's planted rows). Ruling: ruled in by the Operator, 2026-12-21, in this session. The retry depends on it.
 - **Private file:** a pre-existing security finding, tracked privately, took a dated status line after each run, git-excluded.
 
@@ -151,6 +152,30 @@ Run 2, 2026-12-21, the same five layers on the diff from run 1's commit; Design 
 | 77 | E | No open item tracks the retry | medium | patch, group L |
 | 78 | E | The precondition still names the Operator for step 5 | low | patch, group I |
 
+Run 3, 2026-12-21, the same five layers on the diff from run 2's commit; Design Review and Security Audit skipped for the same reasons.
+
+| # | Layer | Finding | Verdict | Route and evidence |
+|---|---|---|---|---|
+| 79 | VG | No verification gap | false | nothing to patch |
+| 80 | P | The identity record's amendment repeats the digest and the sign-in | false | rewritten instead to say which rule 19 facts were re-read (row 89); the digest is the pin that paragraph names |
+| 81 | ECC | The suite's size differs from AGENTS.md's figure | false | AGENTS.md calls that figure a rough expectation |
+| 82 | B | The preconditions call every workflow a success, and the Deploy run is not named | medium | patch: Deploy and CI named, the failed Registry push run named |
+| 83 | B | The three extra warnings are worded as a private finding tied to this run, and "pre-existing" was not read | medium | patch: brought back to the orchestrating session, not quoted, with no finding named |
+| 84 | B | Run 3 has no triage, verdict or gate, and the status note is stale | medium | patch: below, and the status note now waits on run 2's retry |
+| 85 | B | § Later releases' header still says nothing has run on the box | low | patch: a dated note |
+| 86 | B | The outage bound is an inference written as an observation | medium | patch, group M: bounded by `S4` and the `uptime` after `Healthy`, its length marked unmeasured |
+| 87 | B | The inventory's "publishes unchanged" claims more than was read, and "alone in its project" goes uncorrected | low | patch: what was read, and the project note |
+| 88 | B | The renewal premise is v3.7.13's, and action 10 drops action 9's evidence step | medium | patch, group N: marked unread on v3.7.23; action 10 carries the image check and the log read |
+| 89 | B | The identity record's rule 19 paragraph describes the old version | low | patch: what was re-read and what was carried over |
+| 90 | B | The spine's Traefik row has no dated marker or pin commit | low | patch, group O |
+| 91 | B | The record does not show the quiet hour was the Operator's, or a hostname read between runs | low | patch: both stated |
+| 92 | B | The doubled TLS options warning is unexplained | low | patch: marked, its cause not read |
+| 93 | E | The outage's end is the container's start, not Traefik listening | medium | patch, group M |
+| 94 | E | Action 10's proof does not check the image still runs | low | patch, group N |
+| 95 | E | The renewal window under v3.7.23 was never read | medium | patch, group N; the log read is action 10's, since this session reads no container log beyond the runbook's |
+| 96 | E | The scratch hostname's `418` is credited to FA4's table | low | patch |
+| 97 | E | The spine's Traefik row was rewritten in place | low | patch, group O: the original text kept, the amendment appended |
+
 ## Design Notes
 
 - **The spine's rows.** Only Traefik's runbook names § Stack; the Umami and PostgreSQL rows state what runs too, so each moves with its run.
@@ -162,6 +187,10 @@ Run 2, 2026-12-21, the same five layers on the diff from run 1's commit; Design 
 **Run 1, round 2, the same agent: PASS.** Each fix held and the live tree equalled the round 2 diff. Its non-blocking points: the gate had run before the last prose edit to `ops/postgres.md` (the gate ran again on the final tree, below; it also ran the eleven non-WSL suites that read these records on that tree, 450 tests passed); one note still tied the private finding to run 1 (untied); and the verdict was not yet here (it is now).
 
 **Run 2, 2026-12-21, a fresh agent that took no part in writing the record: PASS.** No blocking finding. Its non-blocking points were applied: the inventory says 18.7 was healthy by 02:05:41Z rather than served from then; the Image row's observation is dated by the day, with 02:06:24Z as the start it read; the dark windows are bounds under 7 and under 8 seconds, two clocks being involved; step 3's load is quoted as printed; the third visit's `suite-reach` is said to rest on its second send; the § Minor releases header names all four corrections; the spec no longer cites run 1's unpushed sha, which a rebase would change; and the open pull requests into `main` were read again and saved (03:34:53Z). It found held: every time, value, count and quoted line against the saved outputs; the windows recomputed; the step files' sha256s against the output headers, six `same` against the runbook and `step3.sh` `same` against `main`'s; the corrected SQL, valid and leaving out exactly the databases `CheckMyDatabase` skips; both plants; the two PostgreSQL source files against their `REL_18_6` blobs; `deploy.yml`'s `paths-ignore: '**.md'` on `main` and its `workflow_dispatch`; dated history; the privacy, security and writing rules; and rows 47 to 78. It did not check the box, the 18.7 image's glibc revision (the check compares the version string only), the rollout folder's contents or the cause of the empty event read.
+
+**Run 3, round 1, 2026-12-21, a fresh agent that took no part in writing the record: FAIL, on one blocking point.** The identity record's advisory note said "none since 2026-10-01", which hid that the newest advisory was published that day: now it gives that time and the full read's. Its non-blocking points were applied: the first advisory read was one page of 100, so both projects were read again with pagination (105 and 15) and each range and patched version checked against the new versions, the one oauth2-proxy advisory with neither, of 2020-01-29, naming a fix v5.0.0 shipped; the lego version cites the 3b spec; the Operator's yes is said to have set the quiet hour; the workstation reads cover the public hostnames, so the record says so; the browser profiles carry no count; the section's header says steps 1 to 4 ran; and a triage cross-reference was corrected. It found held: the step files' sha256s and their `same` compare; Deploy and CI on the full sha, with CI's two named jobs; the 191 pull lines; every time, load, start and restart count; each hostname's statuses, the certificate lines and their sources; the outage worded as a bound and marked unmeasured; the three other warnings neither quoted nor described; dated history; and the privacy, security and writing rules.
+
+**Run 3, round 2, the same agent: PASS.** Each fix held against the saved reads; it re-derived the advisory check from the saved lists itself. It did not check the gate, which ran on the final tree, below.
 
 ## Verification
 
@@ -176,3 +205,5 @@ Run 2, 2026-12-21, the same five layers on the diff from run 1's commit; Design 
 **Run 1, on the final tree, after the verifier's round 1 fixes**: from 2026-12-21T01:30:01Z, the same two parts: 81 files, 1860 passed and 3 skipped; the seven WSL-bash suites, 187 passed and 1 skipped; both exit 0, 2047 passed and 4 skipped of 2051. Only this spec changed after it, and no suite reads it.
 
 **Run 2, after the review patches and before the verifier's**: from 2026-12-21T03:22:55Z, the same two parts: 81 files, 1860 passed and 3 skipped; the seven WSL-bash suites, 187 passed and 1 skipped; both exit 0. **On the final tree**: from 2026-12-21T03:35:15Z, after the verifier's non-blocking fixes: 81 files, 1860 passed and 3 skipped; the seven WSL-bash suites, 187 passed and 1 skipped; both exit 0, 2047 passed and 4 skipped of 2051. Only this spec changed after it, and no suite reads it. The review layers' own runs: the ECC layer's typecheck exit 0 and full suite 84 of 88 files, its four failed cases each `WSL did not answer` (DW-135), and those four files re-run alone passed, 144 and 1 skipped.
+
+**Run 3, after the review patches and before the verifier's**: from 2026-12-21T15:04:40Z, the same two parts: 81 files, 1860 passed and 3 skipped; the seven WSL-bash suites, 187 passed and 1 skipped; both exit 0. **On the final tree**: from 2026-12-21T15:12:15Z, after the verifier's fixes: 81 files, 1860 passed and 3 skipped; the seven WSL-bash suites, 187 passed and 1 skipped; both exit 0, 2047 passed and 4 skipped of 2051. Only this spec changed after it, and no suite reads it. The ECC layer's own run: typecheck exit 0; full suite 83 of 88 files, its five failed cases each `WSL did not answer` (DW-135), and those five files re-run alone passed, 161 and 1 skipped.

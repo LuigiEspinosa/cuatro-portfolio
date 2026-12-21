@@ -398,7 +398,9 @@ and `cs-tracker-db-1`, each after a final dump copied offsite and verified by re
 data is on `estate-postgres` but the tournament's (Supabase) and `digital-library`'s (SQLite on its bind
 mount). The `cs-tracker` project runs `app` alone, the `cuatro-tracker` project `redis` and `qbittorrent`
 alone. Still open, each application's own deploy: `list-wheel` and `digital-library` build on the box
-(DW-308, DW-185), and DW-275 and DW-306 stand.
+(DW-308, DW-185), and DW-275 and DW-306 stand. **Amended 2026-12-21 (re-entry step 3d):** the ingress runs
+Traefik v3.7.23 since 14:53:05Z that day, and its dashboard's ForwardAuth oauth2-proxy v7.15.6 by digest since
+14:50:50Z (`ops/traefik-cutover.md` § Later release run, 2026-12-21).
 
 | Application | Disposition | Status | `absorbed_into` | Registry treatment |
 |---|---|---|---|---|

@@ -659,6 +659,13 @@ retired at step 11. The SSH tunnel to the dashboard is `ssh -N -L 8080:127.0.0.1
 The decision and the alternative it was weighed against (8443 and the rules kept) are in that runbook,
 § Plain HTTP and TLS once Caddy is gone.
 
+**Amended 2026-12-21 (re-entry step 3d, run 3):** `traefik-ingress-1` runs `traefik:v3.7.23` since
+2026-12-21T14:53:05Z, and the dashboard's ForwardAuth, `traefik-forward-auth-1`, runs
+`quay.io/oauth2-proxy/oauth2-proxy:v7.15.6` by its index digest (`sha256:c3415e86...`) since 14:50:50Z, in the same
+compose project since Story 5.6 (2026-10-06), so the table's "alone in its project" is the 2026-10-01 reading. Every
+hostname and both certificates read the same before and after; its ports and listeners were not read again
+(`ops/traefik-cutover.md` § Later release run, 2026-12-21).
+
 ### On 2026-10-01 before the retirement run: two proxies
 
 **Two proxies published ports, and Traefik served seven of the eight hostnames.** **Observed
