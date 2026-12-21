@@ -78,6 +78,7 @@ if [ "$verb" = run ]; then
 fi
 interactive=0
 [ "$1" = -i ] && { interactive=1; shift; }
+[ "$1" = -e ] && shift 2
 container="$1"; shift
 live=0; [ "$container" = postgres-estate-postgres-1 ] && live=1
 db=''; prev=''
@@ -201,6 +202,25 @@ describe('ops/postgres-backup.sh', () => {
     // pg_dump took the snapshot the counting session exported (the stub fails any other).
     expect(logLines(box).filter((line) => line.includes('pg_dump'))).toHaveLength(2);
     expect(logLines(box).every((line) => !line.includes('pg_dump') || line.includes('--snapshot=0000000A-0000001B-1'))).toBe(true);
+  });
+
+  it('opens every superuser session in a consumer database with pg_catalog names and no non-system view', () => {
+    const box = makeBox();
+    expect(run(box, BACKUP).status).toBe(0);
+    const pin = '-e PGOPTIONS=-c search_path=pg_catalog,pg_temp -c restrict_nonsystem_relation_kind=view,foreign-table';
+    const execs = logLines(box).filter((line) => line.startsWith('exec '));
+    // Every psql session in a database other than `postgres`: the counting session on the instance and the
+    // restore check's count in its throwaway, for each of the two databases.
+    const sessions = execs.filter((line) => line.includes(' psql ') && !line.includes(' -d postgres '));
+    expect(
+      sessions.map((line) => `${line.includes(' postgres-estate-postgres-1 ') ? 'instance' : 'throwaway'} ${/ -d (\S+)/.exec(line)?.[1]}`).sort()
+    ).toEqual(['instance cuatro_tracker', 'instance umami', 'throwaway cuatro_tracker', 'throwaway umami']);
+    for (const line of sessions) expect(line.slice(0, line.indexOf(' psql '))).toContain(pin);
+    // The clients the night runs: psql; pg_dump and pg_restore, which set an empty search path as they connect;
+    // createdb and pg_isready, which run no query in a consumer database. A new one fails here until it is decided.
+    expect([...new Set(execs.map((line) => /^exec (?:-i )?\S+ (\S+)/.exec(line.replace(` ${pin}`, ''))?.[1]))].sort()).toEqual([
+      'createdb', 'pg_dump', 'pg_isready', 'pg_restore', 'psql',
+    ]);
   });
 
   it('asks restic for exactly this night, the stated retention grouped by host and tag, and the env file by --env-file', () => {
