@@ -352,7 +352,9 @@ format and is not this section, and neither is a change of the image's Debian ba
 C library under the volume. **Amended 2026-12-21:** steps 1 to 3, the rollback with its rebuild without
 `--concurrently`, and step 5 have now run on the box (§ Minor release run, 2026-12-21), which proved step 2's
 expected output and step 3's collation check wrong, both corrected; the step 5 precondition and page-view line
-are corrected from § Umami rollout run, 2026-12-20; steps 4 and 6 have not run there.
+are corrected from § Umami rollout run, 2026-12-20; steps 4 and 6 have not run there. **Amended 2026-12-21 (re-entry
+step 3c):** step 3's collation line and step 5's page-view block were rehearsed off the box, as the dated lines
+beside them record.
 
 **The first release reading, 18.7's**, taken from its release notes on 2026-12-18, of the kind step 7 records
 for each later release: no dump or restore from an earlier 18; after updating, reindex btree indexes on
@@ -451,7 +453,13 @@ database's name is printed by the shell rather than joined in SQL, and a query t
    so the query leaves out such a database; § Minor release run, 2026-12-21); the load average. A failure in this step, the 300 seconds running out included, is the rollback
    below; a count above `0` means the C library moved under the volume, which the `-trixie` pin exists to
    prevent. From step 4 on the new release serves: a failure there comes back before anything else, and is not
-   the rollback.
+   the rollback. **Rehearsed 2026-12-21 (re-entry step 3c), off the box:** the collation line, cut from this file
+   by script, on a fresh throwaway `postgres:18.7-trixie`
+   (`sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579`, the image § Minor release run,
+   2026-12-21 records) whose `postgres` and `template1` record `2.41` and `template0` none: `0`, exit 0, at
+   19:59:56Z; with `template1` set to record `2.40`, `template1` and `1`, exit 1, at 20:00:04Z; with `postgres`,
+   the database the line connects to, set to record `2.40`, `postgres` and `1`, exit 1, at 22:04:27Z, the
+   server's own mismatch warning on stderr.
 4. **Reindex every index**, concurrently, so the consumers keep reading and writing:
    ```bash
    docker exec "$S" reindexdb -U postgres --all --concurrently
@@ -497,7 +505,13 @@ database's name is printed by the shell rather than joined in SQL, and a query t
    docker exec "$S" psql -X -U umami -d umami -Atc "select pg_catalog.count(*) from public.website_event where event_type operator(pg_catalog.=) 1 and created_at operator(pg_catalog.>) '$(cat "$W/RESTARTED")'" | grep -vx 0
    uptime
    ```
-   A count of `1` or more, the fresh page view written to `umami` since the restart; the load average.
+   A count of `1` or more, the fresh page view written to `umami` since the restart; the load average. A count of
+   `0` stops the file before its `uptime`: after the restart, step 3's rule holds (it comes back before anything
+   else, and is not the rollback); after the rollback, which runs this step again, the old release is not writing
+   either, so bring it back. **Rehearsed 2026-12-21 (re-entry step 3c), off the box:** this block, cut from this
+   file by script, on step 3's throwaway image with a stand-in `website_event`: a page view after `RESTARTED`,
+   `1` and the load average, exit 0, at 21:48:31Z; no event, and only a `2`, two runs at 21:48:32Z, each
+   nothing and exit 1 before `uptime`.
 6. **Install the backup scripts again, and back up on the new image**, since cron runs the installed copies and
    the restore check names the image (`ops/postgres-backup.md` § Install and first run, step 3):
    ```bash
@@ -1019,7 +1033,9 @@ box print is untested. Steps 4 and 5 follow § The sequence's steps 9 and 10, wh
 rolls `anchor-app` alone. It is a recreate, not a `docker rollout`: `up -d --wait anchor-umami` is what
 the box has run for this service, and beacons sent while it restarts are lost (50 seconds at the move).
 From that commit's merge until step 5, nothing runs `up` for `anchor-umami`: a plain `$C up -d` would
-start the new release before its migration (AD-23).
+start the new release before its migration (AD-23). **Amended 2026-12-21 (re-entry step 3c):** steps 1 to 6 and the rollback ran on the box on
+2026-12-20 and 2026-12-21 (§ Umami rollout run, 2026-12-20); step 6's page-view block has since changed to stop without a page view, and
+that block has run off the box only, as the dated line beside it records.
 
 **The first release reading, 3.5.1's**, taken in Umami's source at v3.4.0 and v3.5.1 on 2026-12-18, of the
 kind step 7 records for each later release: migration `27_add_error_tracking` only adds three tables;
@@ -1126,11 +1142,21 @@ W=/home/deploy/umami-rollout
    window reached the server on 2026-12-20, and a fresh headless Playwright visit with a desktop user agent landed
    both, § Umami rollout run, 2026-12-20). On the box, after the lines above:
    ```bash
-   docker exec postgres-estate-postgres-1 psql -U umami -d umami -Atc "select event_type||' '||count(*) from website_event where created_at > '$(cat "$W/ROLLED")' group by event_type order by 1"
+   docker exec postgres-estate-postgres-1 psql -U umami -d umami -Atc "select event_type||' '||count(*) from website_event where created_at > '$(cat "$W/ROLLED")' group by event_type order by 1" | awk '{ print } $1 == 1 { v = 1 } END { exit !v }'
    uptime
    ```
    A `1` line and a `2` line, each counting one or more: the fresh page view and its `suite-reach` reached
-   the new server. Then the load average.
+   the new server; then the load average. Without a `1` line the file stops before its `uptime`: no page view
+   was written since `ROLLED` (corrected 2026-12-21, re-entry step 3c: until then the block printed what came
+   back and went on). That stop is a failure, and so the rollback below, only once the visit's two
+   `POST /api/send` answered 200; a visit that sent no `POST /api/send` is repeated, and one answered other
+   than 200 is brought back before anything else. The `2` line is read, not checked: a page view without its
+   `suite-reach` passes the stop and is brought back before step 7. **Rehearsed 2026-12-21
+   (re-entry step 3c), off the box:** this block, cut from this file by script, on a throwaway
+   `postgres:18.7-trixie` (`sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579`) with a
+   stand-in `website_event`, its `docker exec` mapped to the throwaway: a page
+   view and a `suite-reach` after `ROLLED`, `1 1`, `2 1` and the load average, exit 0, at 21:48:18Z; no event,
+   nothing, at 21:48:19Z, and only a `suite-reach`, `2 1`, at 21:48:20Z, each exit 1 before `uptime`.
 7. **Record** under an "Umami rollout run" heading with the date, after this section: the release's
    reading, as 3.5.1's above; `main`'s full sha and its Deploy run, naming each workflow read on that sha;
    `OLD`, `NEW` and `ROLLED`; each step's output as printed; that the sign-in worked, the second factor
