@@ -1,0 +1,135 @@
+---
+title: 'Re-entry step 3d: roll Umami, Postgres, Traefik and oauth2-proxy on the box'
+type: 'chore'
+created: '2026-12-20'
+status: 'in-progress'
+route: 'dispatch'
+review_loop_iteration: 0
+context: []
+baseline_commit: 'e84da79d7ab95015ffe9817d6eb6b550a398069f'
+---
+
+<frozen-after-approval reason="human-owned intent: do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** `main` pins Umami 3.5.1, Postgres 18.7, Traefik v3.7.23 and oauth2-proxy v7.15.6. No deploy starts these services, so the box still runs the releases before them.
+
+**Approach:** Run the three committed runbooks on the box, in that order, and record each run in its own local commit on `dev`.
+
+**Decisions (the Operator, 2026-12-20, in the request):** one spec covers the three runs; each run needs its own yes, which covers that runbook's rollback; the session may stop after any run that is finished and recorded.
+
+## Boundaries & Constraints
+
+**Always:** take each block from the committed runbook by script, compare it, send it as an LF file, run one step at a time under `bash`, save and compare its output, remove the script file. Roll back at once where the runbook says rollback; stop and ask where it says bring it back, or where a check stops on wording. Load15 under 0.60 before a run; nothing running between 03:00Z and 04:00Z; Postgres restarts inside its runbook's minutes; Traefik waits for the Operator's quiet hour. Between runs, read the load and every public hostname again.
+
+**Never:** edit a check so that it passes, skip one, or lower the load gate. On the box, outside the runbooks' commands: a write, restart, prune or install, or an `up` in `/home/deploy/cuatro-tracker`. Print a secret or an environment. Let a subagent reach the box. Change code, a pin, configuration, a board row or GitHub; file a DW; push; roll the tracker or the tournament (step 3c).
+
+</frozen-after-approval>
+
+## Code Map
+
+- `ops/postgres.md` § Later rollouts, under § Moving Umami: run 1, steps 1 to 7 and the rollback. § Minor releases: run 2, the same shape.
+- `ops/traefik-cutover.md` § Later releases: run 3, steps 1 to 5 and the rollback. Each runbook's Record step names the records its run amends.
+- `ARCHITECTURE-SPINE.md` § Stack: the Umami, PostgreSQL and Traefik rows, each with its run.
+- Suites that parse these records: `traefik-config`, `postgres-init`, `postgres-backup`, `identity-issuer`, `contract-adoption`, `visitor-instrumentation`, `ops-record-titles`. The `ops/` records are LF in the blob; in this working tree most are CRLF (`core.autocrlf`) and a few LF, `ops/postgres-backup.md` among them. An edit keeps each file's own endings.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [x] The box, read once and read-only after the Operator's yes: checkout HEAD equal to `origin/main`; image, state and health of the four containers (expected 3.4.0, 18.6-trixie, v3.7.13, v7.15.5); load; disk; the storage driver. Stop on a difference. The public hostnames' baseline, from the workstation.
+- [x] Run 1, Umami: the runbook's steps, then `### Umami rollout run, 2026-12-20` after § Later rollouts, and its amendments.
+- [ ] Run 2, Postgres: the runbook's steps, then `## Minor release run` with its date after § Minor releases, and its amendments.
+- [ ] Run 3, Traefik and oauth2-proxy: the runbook's steps, then `### Later release run` with its date at the end of § Later releases, and its amendments.
+- [ ] Each run, before its commit: a runbook line the box proved wrong is corrected with what was observed; the independent verifier reads the record against the saved output; the gate passes. A pre-existing security finding, tracked privately, takes its dated status lines. Run 1: done.
+
+**Acceptance Criteria:**
+- Given a finished run, when its record is read beside the saved output, then every value matches, dated history is unchanged, and the verifier's verdict is in this spec.
+- Given a check that fails where the runbook says rollback, when the run ends, then the previous image serves, verified, and the record says so.
+- Given the session's end, when the tree is read, then each recorded run is one subject-only `docs(ops)` commit on local `dev`, nothing is pushed, `git status --porcelain` prints nothing, and any run not done is named.
+
+## Implementation Notes
+
+- **Who ran it.** The orchestrating session, with no implementation subagent: the request keeps every subagent off the box. Separate agents only review and verify. The status stays `in-progress` until runs 2 and 3 are recorded.
+- **Preconditions, 2026-12-20T16:19Z:** local `dev` at `e84da79`, level with `origin/dev`; `9a3d9c5` in `origin/main` at `571b7873684f11cfb6681bfd40e9f7d0a4b6a228`; Deploy and CI green on that sha, CI's `traefik-routes` and `provider-swap` among them (every run named in run 1's record). **`origin/dev` moved during run 1:** a `fetch --all --prune` outside this session took it to `900fc30` (PR #109, a dependency fix touching only `pnpm-lock.yaml` and `pnpm-workspace.yaml`) at 2026-12-21T00:31:00Z. The Operator ruled at about 01:00Z to commit run 1 on `e84da79`, so the push rebases it onto `origin/dev`.
+- **The box read**, 16:28:21Z, from `/tmp`, removed by its own exit trap: the checkout equal to `origin/main`; the four containers on the expected releases, running, the three with a healthcheck healthy; load15 `0.22`; 67G free on `/`; the storage driver, recorded in `ops/routing-inventory.md` § Image identity. Public baseline from the workstation, 16:24:12Z: every box hostname as FA4's table, but `analytics.cuatro.dev/` itself, which Cloudflare answers `403` to a command-line client; its `/api/heartbeat` `200`.
+- **How each step ran.** A script in the session's scratchpad cut each step from the runbook's blob on `origin/main` (CRLF stripped), a second script compared every line with the working tree's section, a one-character plant made it fail, and each file was copied to `/home/deploy`, its sha256 compared there, run under `bash` from `ssh -n`, and removed. The first-line check caught a wrong block index in the Postgres plan before any box step. Through run 1's step 5 the workstation wrote the remote stdout and stderr into one file through two handles, which overwrote some of compose's and Prisma's lines (the record names them); from step 6 on the box merges the two streams before they leave it. Outputs are kept in the scratchpad.
+- **Run 1, Umami**, recorded in `ops/postgres.md` § Umami rollout run, 2026-12-20, with step 3's and step 6's runbook lines corrected and dated. The Playwright visits ran at the Operator's request, from the repository's Playwright 1.62.1 and its installed Chromium, nothing installed; each wrote one page view and one `suite-reach` event to production analytics.
+- **Private file:** a pre-existing security finding, tracked privately, took a dated status line, git-excluded.
+
+## Spec Change Log
+
+## Review Triage Log
+
+Run 1, 2026-12-21. Five layers ran: Blind Hunter (B), Edge Case Hunter (E), Verification Gap (VG), Ponytail (P) and ECC Verification Loop (ECC). Design Review and Security Audit were skipped: the diff touches no UI file and none of the security layer's paths. Under the Operator's ruling of 2026-10-18 no finding goes to `deferred-work.md`; a defer goes to the completion report. Findings with one root cause share a group number in the last column.
+
+| # | Layer | Finding | Verdict | Route and evidence |
+|---|---|---|---|---|
+| 1 | VG | No verification gap: no test, script or workflow reads the changed text beyond cells it leaves alone | false | nothing to patch |
+| 2 | VG | The record quotes a real page view's time and the site's traffic from production analytics | medium | patch, group A: dropped; the `session` check alone carries the point |
+| 3 | VG | The spec's line-endings line is wrong for six `ops/` files, `ops/postgres-backup.md` among them | low | patch, group B: corrected in the Code Map |
+| 4 | P | `ops/estate.md`: the migration clause repeats the run record | low | patch: cut |
+| 5 | P | `ops/postgres-backup.md`: the reason clause repeats the ledger row | low | patch, group C: the note moved into step 5, the clause cut |
+| 6 | P | The record's sentence pointing to step 3's correction | false | it is what the brief asks: say what was observed beside the corrected line |
+| 7 | P | The record's collector-schema reading repeats what the retry shows | false | it came before the retry and is why the retry ran, which the record now says |
+| 8 | P | The closing container timeline repeats the bullets | low | patch, group D: deleted; it also disagreed with `ROLLED` (row 28) |
+| 9 | P | The spec's "What run N amends" lines copy the runbooks' Record steps | low | patch: cut, with a pointer |
+| 10 | P | The spec's precondition run ids and storage driver output repeat the record | low | patch: pointers kept |
+| 11 | P | The spec's run 1 bullet retells the record | low | patch: shortened |
+| 12 | P | The spec's runbook-line and capture bullets repeat the record | low | patch: cut; the capture's lesson moved into How each step ran |
+| 13 | P | The spec's Design Note on three deliverables repeats the frozen Decisions | low | patch: cut |
+| 14 | ECC | Local `dev` is two commits behind `origin/dev` (PR #109) | medium | Operator ruling 2026-12-21: commit on `e84da79`; recorded in Implementation Notes; the push rebases |
+| 15 | ECC | The spec has no verifier verdict for run 1 | medium | patch: the verifier ran before the commit, below |
+| 16 | ECC | Runbook step 6 still names the private-window visit that sent nothing | medium | patch, group E |
+| 17 | ECC | The record carries one real page view's time | medium | patch, group A |
+| 18 | ECC | The failed `Registry verification` run is named without its cause | low | patch, group F: pointer to `ops/registry-verification.md` |
+| 19 | B | Step 6 prescribes the private window, its block exits 0 with no count line, and AGENTS.md puts a box step in the runbook | medium | patch, group E: the method line corrected and dated; the block's exit status predates this change and a stricter check is the Operator's, so it goes to the completion report |
+| 20 | B | The pull wording is wrong in § Minor releases step 2 and `ops/traefik-cutover.md` step 2 too, and runs 2 and 3 will stop on it | false | that wording is prose, not a check, so nothing stops on it; each run corrects its own line from its own output |
+| 21 | B | "Not the release" claims more than the evidence | medium | patch, group G: an inference now, the unchecked causes named |
+| 22 | B | 3.5.1's own tracker was never exercised, the edge copy undated | medium | patch: the record dates the edge copy and its expiry; a runbook step for the edge copy goes to the completion report |
+| 23 | B | Two synthetic visits stay unmarked in production analytics | low | patch: the record names their times; listing them in `ops/visitor-instrumentation.md` is outside the records this session may write, so it goes to the completion report |
+| 24 | B | The budget row's "Where it sets the limit" cell still names 3.4.0 alone | low | patch: a dated amendment for 3.5.1 |
+| 25 | B | Step 1 writes a new key when the line is missing, though an account is enrolled | medium | patch, group H: a dated amendment to step 1's prose; the block is unchanged |
+| 26 | B | The restore note comes after the step it governs | low | patch, group C |
+| 27 | B | The ledger's admin password row and the variable-name list miss the key and the second factor; no path for a leaked key | low | patch: three dated amendments |
+| 28 | B | The closing paragraph and the amendments disagree on start against healthy, and the hostname row has no digest | low | patch, group D, and the short digest added |
+| 29 | B | The failed `Registry verification` run is named without its cause | low | patch, group F |
+| 30 | B | The outputs live in a scratchpad a reboot clears, and the record names the wrong source for the cut | low | the outputs stay where the brief puts them, so the durability part is reported; the wording is patched |
+| 31 | B | No boundary covers other work on the box, and `cs-tracker-app-2` stays in the hostname table | medium | runs 2 and 3's approval questions ask the Operator to hold box work and merges to `main`, and each run re-reads `main` and the checkout first; the `cs-tracker` row is outside these runs and goes to the completion report |
+| 32 | B | The title, status and Verification claim more than run 1 | low | patch: the title states the goal, the status stays `in-progress`, results added |
+| 33 | B | `ops/postgres-backup.md` is LF in the working tree, against the spec's line | low | patch, group B |
+| 34 | B | The record publishes a real page view's time | medium | patch, group A |
+| 35 | B | The spec points at a private finding in its own words | medium | patch: only the allowed phrase remains |
+| 36 | B | The record hides the six and a half hours between steps 5 and 6, and the retry's step 6 checks | low | patch: both stated |
+| 37 | E | A lost key line after enrollment makes step 1 write a new key | medium | patch, group H |
+| 38 | E | A restored `umami` could start without the key | low | patch, group C: step 5 names the key's count line |
+| 39 | E | The step 6 block exits 0 when no event landed | low | the block predates this change; to the completion report, with row 19 |
+| 40 | E | "Not the release" asserted without a control visit | medium | patch, group G |
+| 41 | E | The sibling runbooks' pull wording will stop runs 2 and 3 | false | as row 20 |
+| 42 | E | The gate predates the last edit to `ops/postgres.md` | medium | patch: the gate ran again on the final tree, below |
+| 43 | E | The record carries a real page view's time | medium | patch, group A |
+| 44 | E | Step 6's method line uncorrected | medium | patch, group E |
+| 45 | E | The analytics row has no digest | low | patch, with row 28 |
+| 46 | E | The edge-cache values are in no saved output | low | patch: a header read saved at 01:05:39Z, the two earlier reads copied into a saved note, and the inference stated |
+
+## Design Notes
+
+- **The spine's rows.** Only Traefik's runbook names § Stack; the Umami and PostgreSQL rows state what runs too, so each moves with its run.
+
+## Independent verifier
+
+**Run 1, round 1, 2026-12-21, a separate agent that took no part in writing the record: FAIL, on two blocking points.** The step 6 correction said the Operator's private window "sent none", which nothing captured: now it says no beacon from it reached the server. Two Operator actions, the backup codes filed and the key copied from `nano -v`, rested on no words of the Operator's it was given: the Operator confirmed both in the session ("Yes to both", about 01:27Z), and the wording stands. Its non-blocking points were applied: the record's intro names who did what, the miss is titled as checked rather than explained, the edge copy "may have" come from the baseline read and its browsers "were served" the previous tracker, and the spec dates the capture fault to step 5 and stops tying the private finding to runs. It found held: every time, value, count and quoted line against the saved outputs; the three dark windows recomputed from the event reads; the eight workflow runs on the full sha, with their jobs and conclusions; the step files `same` against the runbook, with their sha256s in the output headers; dated history; the Umami source claims; the privacy, security and writing rules; and the triage log's patch routes in the diff. It ran six of the suites that parse these records, 90 tests. It did not check the box, the two header reads copied into a note, or the WSL-bash suites.
+
+**Run 1, round 2, the same agent: PASS.** Each fix held and the live tree equalled the round 2 diff. Its non-blocking points: the gate had run before the last prose edit to `ops/postgres.md` (the gate ran again on the final tree, below; it also ran the eleven non-WSL suites that read these records on that tree, 450 tests passed); one note still tied the private finding to run 1 (untied); and the verdict was not yet here (it is now).
+
+## Verification
+
+**Commands, per commit:**
+- `corepack pnpm test --run`: every file passes; a WSL-bash suite failing a case after about 30 s is re-run alone (DW-135)
+- `git status --porcelain`: empty after the commit
+
+**Run 1, before the review patches** (local `dev` at `e84da79` with run 1's records): from 2026-12-21T00:42:14Z, the full suite in two parts run together, every file once: 81 files, 1860 passed and 3 skipped; the seven WSL-bash suites with `--no-file-parallelism`, 187 passed and 1 skipped; both exit 0, 2047 passed and 4 skipped of 2051. The ECC layer's own run: `corepack pnpm typecheck` exit 0; `corepack pnpm test --run` 84 of 88 files, its seven failed cases each `WSL did not answer` (DW-135), and those four files re-run alone with `--no-file-parallelism` passed, 144 and 1 skipped.
+
+**Run 1, on the patched tree before the commit**: from 2026-12-21T01:09:16Z, the same two parts run together, every file once: 81 files, 1860 passed and 3 skipped; the seven WSL-bash suites with `--no-file-parallelism`, 187 passed and 1 skipped; both exit 0, 2047 passed and 4 skipped of 2051.
+
+**Run 1, on the final tree, after the verifier's round 1 fixes**: from 2026-12-21T01:30:01Z, the same two parts: 81 files, 1860 passed and 3 skipped; the seven WSL-bash suites, 187 passed and 1 skipped; both exit 0, 2047 passed and 4 skipped of 2051. Only this spec changed after it, and no suite reads it.

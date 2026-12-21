@@ -530,7 +530,11 @@ A lost or corrupted consumer database, from the newest good night:
 4. **Restore into an emptied database as the consumer's role**, by the three statements of
    `ops/postgres/init/10-consumers.sh` after a `dropdb`, then `ops/postgres.md` § Moving a consumer,
    step 3's `pg_restore --no-owner --no-acl --exit-on-error` as the role.
-5. **Start the writers**, check the hostname, and `rm -rf /home/deploy/pg-restore`.
+5. **Start the writers**, check the hostname, and `rm -rf /home/deploy/pg-restore`. **Amended 2026-12-21
+   (re-entry step 3d):** before Umami's server starts, `.env.production` holds the same
+   `UMAMI_TWO_FACTOR_ENCRYPTION_KEY` the restored `umami`'s accounts enrolled under, brought back from the password
+   manager if it is missing and never generated anew (`ops/routing-inventory.md` § Live credentials); the key's
+   count line in `ops/postgres.md` § Later rollouts, step 2, prints `1`.
 
 ## Named limits
 

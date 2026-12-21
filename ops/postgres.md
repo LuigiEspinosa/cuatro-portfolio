@@ -84,7 +84,7 @@ always have room.
 
 | Role and database | Limit | Consumer | Its pool today | Where it sets the limit | Changed by |
 |---|---|---|---|---|---|
-| `umami` | 25 | Umami, its server and its start-time migration | node-postgres's default `max` of 10 per container: Umami 3.4.0 builds its pool as `new PrismaPg({connectionString})` on Prisma 7.10.0 (observed 2026-09-30 in `ghcr.io/umami-software/umami:postgresql-latest`, digest `sha256:85909afc...`; the box runs the 2026-08-12 digest `sha256:87312d33...`, whose version was not read; **amended 2026-09-30:** it is GHCR's `3.3.0`, § Moving Umami) | nowhere in 3.4.0: no pool option reaches it from the environment, so the role's limit is the cap. Two containers across a rollout at 10, plus the migration. Story 4.7 pins the version and re-reads this | Story 4.7 |
+| `umami` | 25 | Umami, its server and its start-time migration | node-postgres's default `max` of 10 per container: Umami 3.4.0 builds its pool as `new PrismaPg({connectionString})` on Prisma 7.10.0 (observed 2026-09-30 in `ghcr.io/umami-software/umami:postgresql-latest`, digest `sha256:85909afc...`; the box runs the 2026-08-12 digest `sha256:87312d33...`, whose version was not read; **amended 2026-09-30:** it is GHCR's `3.3.0`, § Moving Umami). **Amended 2026-12-21:** the box runs 3.5.1 since 2026-12-21T00:35:42Z (§ Umami rollout run, 2026-12-20), whose source, read at v3.5.1 on 2026-12-18, builds the pool the same way | nowhere in 3.4.0: no pool option reaches it from the environment, so the role's limit is the cap. Two containers across a rollout at 10, plus the migration. Story 4.7 pins the version and re-reads this. **Amended 2026-12-21:** nor in 3.5.1, read at v3.5.1 on 2026-12-18 | Story 4.7 |
 | `cuatro_tracker` | 23 | the tracker: `tracker`, `tracker-worker`, `tracker-migrate`, `tracker-migrate-demo` | Prisma 6 default, 5 per process, no limit (`apps/tracker/lib/db.ts`) | `connection_limit=4` on `DATABASE_URL`: two servers and two workers across a rollout at 4 each, plus one migrate (`tracker-migrate` and `tracker-migrate-demo` run one after the other, never together) | Story 4.8; 20 to 23 by DP4 (DW-331, 2026-10-06): the demo client's one connection per server, and one for a running reset |
 | `cs_tracker` | 30 | `cs-tracker`, its `app` and `migrate` | Ecto `pool_size` from `POOL_SIZE`, default 10 (`config/runtime.exs:208` in `cs-tracker`) | `POOL_SIZE=10` in its env file, stated: two containers across a rollout at 10, plus the migrator's pool | Story 4.10; 25 to 30 by DP4 (DW-331, 2026-10-06): `DemoRepo`'s two per container, and one for a running reset |
 | `cuatro_finance` | 10 | finance, placed nowhere | `max: 5` per container (`apps/finance/lib/db.ts`) | already set; its `DATABASE_URL` names `cuatro_finance` at `estate-postgres` and `provision.sql` the same role and limit for CI's throwaway (Story 9-20, DW-300) | its placement (DW-269) |
@@ -127,7 +127,9 @@ Every story that moves a consumer here, and every schema change after, follows A
    to it turns that off explicitly. Umami's image does today: its command, `scripts/start-docker.sh`, runs
    `scripts/check-db.js`, which runs `prisma migrate deploy` unless `SKIP_DB_MIGRATION` is set (read in
    the 3.4.0 image, 2026-09-30); Story 4.7 sets it on the server and runs the migration as its own
-   one-shot (DW-302). `cs-tracker`'s compose today runs `migrate` on every `up`, as a
+   one-shot (DW-302). **Amended 2026-12-21:** the same holds in 3.5.1, which the box runs since
+   2026-12-21T00:35:42Z: `scripts/check-db.js` is unchanged at v3.5.1 (read 2026-12-18), and the server's log
+   counted no migration line at boot (§ Umami rollout run, 2026-12-20). `cs-tracker`'s compose today runs `migrate` on every `up`, as a
    separate one-shot, not in the server: Story 4.10 keeps it a separate step before the roll.
 4. **The consumer's role owns its schema.** A restore runs as the consumer's role (`--no-owner`), so
    every object belongs to it and its later migrations need no superuser. An extension the dump carries
@@ -980,7 +982,9 @@ W=/home/deploy/umami-rollout
    2026-09-30). Then the Operator files a copy in the password manager by hand, from a read-only view
    (`nano -v .env.production`) with the value selected in the terminal, never through a command that
    prints it. Never replace or remove the line once anyone has enrolled: each enrolled secret is encrypted
-   with it, so a lost key strands every enrollment.
+   with it, so a lost key strands every enrollment. **Amended 2026-12-21:** the admin account enrolled under the
+   key on 2026-12-20 (§ Umami rollout run, 2026-12-20), so from then on a missing line is a lost key: bring it
+   back from the password manager into `.env.production` before this block, which would otherwise write a new one.
 2. **Read what the rollout stands on, and write its rollback.** The file stops at the first check that
    fails, before anything changes:
    ```bash
@@ -1005,8 +1009,9 @@ W=/home/deploy/umami-rollout
    the file, since the release refuses an empty or placeholder value at startup: the Operator sets the
    value by hand in an editor (one from `openssl rand -hex 32`), which signs every session out once, and
    runs the file again.
-3. **Pull ahead of the window**: `$C pull anchor-umami`, which reports `anchor-umami` pulled. The
-   migration runs the same reference.
+3. **Pull ahead of the window**: `$C pull anchor-umami`, which reports the image, by its reference, `Pulled`
+   (corrected 2026-12-21: the box's Compose names the image, not the service, § Umami rollout run,
+   2026-12-20). The migration runs the same reference.
 4. **Migrate, before the server starts** (AD-23): `$C --profile migrate run --rm anchor-umami-migrate`.
    For 3.5.1 it applies `27_add_error_tracking` and ends `All migrations have been successfully
    applied.`; a release with no migration prints `No pending migrations to apply.` A failure stops the
@@ -1036,8 +1041,10 @@ W=/home/deploy/umami-rollout
    enroll it in Settings, Security, file the backup codes in the password manager, never on the box or in
    this repository, and repeat that check; if no code is asked after enrollment, stop and bring it back. A
    lost authenticator signs in with a backup code; a lost key comes back from the password manager into
-   `.env.production` before the server next starts. Then load `https://cuatro.dev` in a private window and
-   scroll to the Suite Directory. On the box, after the lines above:
+   `.env.production` before the server next starts. Then load `https://cuatro.dev` in a fresh browser that sends
+   the beacon, and scroll to the Suite Directory (corrected 2026-12-21: no beacon from the Operator's private
+   window reached the server on 2026-12-20, and a fresh headless Playwright visit with a desktop user agent landed
+   both, § Umami rollout run, 2026-12-20). On the box, after the lines above:
    ```bash
    docker exec postgres-estate-postgres-1 psql -U umami -d umami -Atc "select event_type||' '||count(*) from website_event where created_at > '$(cat "$W/ROLLED")' group by event_type order by 1"
    uptime
@@ -1074,6 +1081,95 @@ reads too. If the override's `up` fails, stop: write nothing to `umami`, keep `$
 back. Until the retry, every `up` of `anchor-umami` runs through the override: a plain `$C up` moves it
 forward again. Never `down -v`, `dropdb` or a write against `umami`; the retry's step 4 prints
 `No pending migrations to apply.` Record the rollback as step 7 does.
+
+### Umami rollout run, 2026-12-20
+
+**Observed 2026-12-20 and 2026-12-21 on the box as `deploy` (re-entry step 3d), run by the orchestrator with
+the Operator present; the Operator did the sign-ins and the first attempt's page-view load, and the orchestrator
+ran the two Playwright visits.** Each step ran as a file of its own, cut by script from
+this section as `main` carries it, compared with it line by line, copied to `/home/deploy` and removed after it
+ran.
+Preconditions: `main` at `571b7873684f11cfb6681bfd40e9f7d0a4b6a228` (PR #108's merge), the box checkout on that
+sha (read 2026-12-20T16:28:21Z), and on that sha `Deploy` run 50648263743 success (`gate`, `image / hub` and
+`deploy` success, `report` skipped); `CI` run 50648263701 success,
+its nine jobs, `traefik-routes` and `provider-swap` among them, each success; `Image (tracker)` run 50648263650,
+`Image (tournament)` run 50648263673, `Image (finance)` run 50648263746 and `Lighthouse CI` run 50648263675, each
+success; and `Registry verification` run 50648263603 (`push`) failure, then run 50648832874
+(`workflow_dispatch`) success, the cause and the re-run recorded in `ops/registry-verification.md` § Pending
+Operator actions, action 6, and § Observed runs, run 10 (on `dev` at `e84da79`). The release's reading is
+3.5.1's above.
+
+- **The references.** `OLD`
+  `ghcr.io/umami-software/umami:3.4.0@sha256:85909afc45bdcda1917394594a087421fdbb05610fded0fa9f6fb861abb2f367`;
+  `NEW`
+  `ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0`.
+- **Step 1**, 16:31:44Z: `1`. The key's value was never printed; the Operator filed its copy in the password
+  manager from `nano -v` in their own terminal, before step 6.
+- **Step 2**, 16:31:57Z: the night's line, its counts left out,
+  ```
+  postgres-backup ts=2026-12-20T03:15:28Z databases=4 dumps=ok offsite=ok-fcd9de04 forget=ok check=ok roundtrip=sha256-match restore=verified prune=removed-12-aged-over-14-whole-days exit=0
+  ```
+  then `NEW` and `2`; `running healthy`; `1` and `1`; `OLD` through the override; load average `1.99, 1.18, 0.62`. **The fifteen-minute figure was over the 0.60 gate**
+  (`ops/capacity-threshold.md`): `cs-tracker` had been rolled to `cs-tracker-app-13` at about 16:31Z by work
+  outside this run, which the Operator said had finished. Nothing was pulled until the load read
+  `0.65, 0.90, 0.58` at 16:33:48Z.
+- **Step 3**, 16:34:08Z to 16:34:33Z: 287 lines of layer progress, from
+  `Image ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4... Pulling` to the same reference `Pulled`, exit 0.
+  Compose names the image, not the service: step 3's text above is corrected. The load average after it,
+  `0.98, 0.95, 0.61`, held the migration until `0.64, 0.87, 0.59` at 16:35:03Z.
+- **Step 4**, 16:35:14Z: `Applying migration` for `27_add_error_tracking`, then
+  `All migrations have been successfully applied.`, exit 0, with 3.4.0 still serving. The run container's
+  `Creating` and `Created` lines and Prisma's two opening lines, which the retry's copy shows, were lost from this
+  saved copy by the overlap step 5 describes.
+- **Step 5**, 16:35:34Z, at load15 `0.58`: compose's last lines `Waiting` and `Healthy` (its earlier lines were
+  lost from the saved copy by an overlap of the two output streams in the workstation's capture; every later step
+  merged them on the box); **`ROLLED=2026-12-20T16:35:50Z`**; `NEW` and `healthy`; `0`; `1`; `{"ok":true}`; `64`;
+  `27_add_error_tracking`; load average `0.58, 0.81, 0.59`. The daemon's events: the old container's `kill` at
+  16:35:34Z, the new one's `start` at 16:35:35Z and `health_status: healthy` at 16:35:50Z. **Analytics was dark
+  16 seconds.**
+- **Step 6, first attempt.** The Operator's account of it arrived at about 23:07Z, some six and a half hours after
+  step 5: the key's copy filed; signed in, the history back to 2026-08-17; the admin account's second factor
+  enrolled in Settings, Security, its backup codes filed in the password manager; signed out and in again, a wrong
+  code refused and the authenticator's code accepted; then a private window loaded `https://cuatro.dev` and
+  scrolled to the Suite Directory. **The box block at 23:08:31Z printed no count line**, no event of either type
+  since `ROLLED`, and exits 0 regardless; load average `0.15, 0.24, 0.25`. Read-only at 23:09:13Z: no `session`
+  row since `ROLLED`.
+- **The rollback, at once**, 23:09:48Z: compose `Recreate` to `Healthy`; `OLD` and `healthy`; `{"ok":true}`;
+  `64`. The daemon's events: `kill` 23:09:48Z, `start` 23:09:49Z, `health_status: healthy` 23:10:09Z, **21
+  seconds dark**.
+- **Step 6's miss, checked on 3.4.0.** From the workstation at 00:32:35Z, at the Operator's request, one fresh
+  headless Chromium visit (Playwright 1.62.1 from this repository; only `*.cuatro.dev` fetched) with an ordinary
+  desktop Chrome user agent, since Umami drops a user agent it reads as a bot: `https://cuatro.dev/` 200,
+  `script.js` 200, and two `POST /api/send`, after the load and after the scroll, each answered 200; the count
+  since the rollback's `healthy` read `1 1` and `2 1`. In Umami's source at v3.5.1, read 2026-12-21, the
+  collector's schema takes every field and type the cached 3.4.0 `script.js` sends, and it refuses an address only
+  under `IGNORE_IP` or `IGNORE_ASN`, neither set here. That is why the retry ran.
+- **The tracker the browsers ran.** Cloudflare's edge has served one cached `script.js` since
+  2026-12-20T16:24:14Z, 3.4.0's: `last-modified` 2026-09-17 and `cf-cache-status: HIT` at every read, `Age` 24376
+  at 23:10Z, 29602 at 00:37Z and 31284 at 01:05:38Z, under `public, max-age=86400, must-revalidate`. This run's
+  own baseline read at 16:24:12Z may have stored it. So browsers in both 3.5.1 windows were served the previous
+  tracker, 3.5.1's own `script.js` was not exercised, and the edge copy expires about 2026-12-21T16:24Z.
+- **The retry, with the Operator's yes**, from 00:34:39Z, every step again from its own file. Step 1
+  `already set` and `1`. Step 2 the same night's line, `NEW` and `2`, `running healthy`, `1` and `1`, `OLD`, load
+  average `0.26, 0.24, 0.21`. Step 3 `Pulling` and `Pulled`, nothing downloaded. Step 4
+  `No pending migrations to apply.` Step 5 at load15 `0.20`: `Recreate` to `Healthy`;
+  **`ROLLED=2026-12-21T00:35:42Z`**; `NEW` and `healthy`; `0`; `1`; `{"ok":true}`; `64`;
+  `27_add_error_tracking`; load average `0.83, 0.36, 0.25`. The daemon's events: `kill` 00:35:26Z, `start`
+  00:35:27Z, `health_status: healthy` 00:35:42Z, **16 seconds dark**. Step 6: the same Playwright visit at
+  00:35:56Z, both `POST /api/send` answered 200; the box block printed `1 1` and `2 1`, load average
+  `0.82, 0.40, 0.26`; and the Operator signed in again with the password and an authenticator code. The history
+  and a wrong code's refusal were not checked again: the first 3.5.1 container, on the same image and database,
+  had passed both.
+- **What the retry shows, and what it does not.** 3.5.1 accepts a fresh browser's beacons, so the first miss most
+  likely came from the private window, which sent nothing this run could see. Its traffic was not captured, and
+  whether a blocker or the browser's tracking protection stopped it was not read. No other browser's beacon to
+  3.5.1 was counted.
+- **Two test visits** stay in production analytics, each a page view and a `suite-reach` from the Playwright
+  visit, at 00:32:35Z on 3.4.0 and 00:35:56Z on 3.5.1, on 2026-12-21: leave them out of any reading.
+- **Afterwards**, 00:37:23Z: every box hostname answered from the workstation as it did at 16:24Z; load average
+  `0.69, 0.43, 0.28` at 00:37:35Z.
+
+`/home/deploy/umami-rollout` keeps `rollback.yml`, naming `OLD`, and `ROLLED`.
 
 ## Rollback, whole
 
