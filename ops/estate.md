@@ -321,7 +321,9 @@ ready since 2026-09-30T22:16:04Z. Its databases `umami`, `cuatro_tracker`, `cs_t
 old database. Its nightly dump (03:15) goes offsite by restic to the R2 bucket `cuatro-postgres-backups`,
 proved by restore on every run. It is a database, not an application, and takes no row or `placements`
 entry. Readings in `ops/postgres.md` § Placement run, 2026-09-30 and `ops/postgres-backup.md` § First run,
-2026-09-30.
+2026-09-30. **Amended 2026-12-21 (re-entry step 3d):** it still runs `postgres:18.6-trixie`, held there by the
+rollback's override until a retry: a restart onto 18.7 that day rolled back within a minute (`ops/postgres.md`
+§ Minor release run, 2026-12-21).
 
 **Amended 2026-09-30 by Story 4-3.** No row changes. `wheel.cuatro.dev` is served by Traefik through a
 Cloudflare Origin Rule (ruleset `518ad07108bc402fa36ad71fe1e76862`, rule
@@ -345,6 +347,9 @@ Postgres as database and role `umami` (limit 25), its schema migrated by the dis
 is served by Traefik through a Cloudflare Origin Rule (ruleset `518ad07108bc402fa36ad71fe1e76862`, rule
 `71197cf5c82d48ca80bddc5d5a89d23a`) since 23:36Z. `anchor-db` and Caddy's `analytics.cuatro.dev` block
 remain, unreached by Umami, until Story 4.11. Readings in `ops/postgres.md` § Umami move run, 2026-09-30.
+**Amended 2026-12-21 (re-entry step 3d):** Umami runs `ghcr.io/umami-software/umami:3.5.1` pinned by digest
+(`sha256:3a7d6bc4...`) since 2026-12-21T00:35:42Z. Readings in `ops/postgres.md` § Umami rollout run,
+2026-12-20.
 
 **Amended 2026-10-01 by Story 4-8.** No row changes. The tracker's data is in `cuatro_tracker` on
 `estate-postgres` since 2026-09-30T23:55Z: the server (`cuatro-portfolio-tracker-2`) and the worker reach it
@@ -393,7 +398,9 @@ and `cs-tracker-db-1`, each after a final dump copied offsite and verified by re
 data is on `estate-postgres` but the tournament's (Supabase) and `digital-library`'s (SQLite on its bind
 mount). The `cs-tracker` project runs `app` alone, the `cuatro-tracker` project `redis` and `qbittorrent`
 alone. Still open, each application's own deploy: `list-wheel` and `digital-library` build on the box
-(DW-308, DW-185), and DW-275 and DW-306 stand.
+(DW-308, DW-185), and DW-275 and DW-306 stand. **Amended 2026-12-21 (re-entry step 3d):** the ingress runs
+Traefik v3.7.23 since 14:53:05Z that day, and its dashboard's ForwardAuth oauth2-proxy v7.15.6 by digest since
+14:50:50Z (`ops/traefik-cutover.md` § Later release run, 2026-12-21).
 
 | Application | Disposition | Status | `absorbed_into` | Registry treatment |
 |---|---|---|---|---|

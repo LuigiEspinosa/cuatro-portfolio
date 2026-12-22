@@ -56,8 +56,12 @@ fail() {
   exit 1
 }
 
+# A superuser session in a restored consumer database resolves every name through pg_catalog (pg_temp last, so
+# it is never searched first) and reads no view or foreign table outside the system's own relations (those initdb
+# creates), as the nightly job's counting session does: PGOPTIONS sets both at connection.
 restored_sql() {
-  docker exec "${SCRATCH}" psql -X -h 127.0.0.1 -U postgres -d "$1" -v ON_ERROR_STOP=1 -At -F $'\t' -c "$2"
+  docker exec -e 'PGOPTIONS=-c search_path=pg_catalog,pg_temp -c restrict_nonsystem_relation_kind=view,foreign-table' "${SCRATCH}" \
+    psql -X -h 127.0.0.1 -U postgres -d "$1" -v ON_ERROR_STOP=1 -At -F $'\t' -c "$2"
 }
 
 [ "$#" -gt 0 ] || fail 'usage: postgres-restore-verify.sh <path/to/pg-<database>-<stamp>.dump>...'

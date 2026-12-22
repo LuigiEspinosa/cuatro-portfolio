@@ -51,6 +51,13 @@ overrides:
   # @sentry/nextjs 11 arrives, which carries glob 14 itself.
   '@sentry/bundler-plugin-core>glob': 14.0.9
   '@sentry/bundler-plugins>glob': 14.0.9
+  # Every semver below 6.3.2 and below 7.8.6 carries the range-parsing ReDoS
+  # (GHSA-rfgr-cjwv-66j6). The advisory fixes each major on its own line, so each gets its own
+  # selector; one bare `semver` override would drag the 6.x consumers across a major. 6.3.1 reaches
+  # the production closure through `next>styled-jsx>@babel/core`, and 7.7.4 through
+  # `apps/tracker>bullmq`. Drop each when its consumers declare a patched range themselves.
+  semver@6: 6.3.2
+  semver@7: 7.8.6
 
 # `@hookform/resolvers` imports `zod` without declaring it, so it resolved whichever `zod` pnpm hoisted,
 # and finance's typecheck turned on that order (DW-272). Declared as a peer, it resolves finance's own.

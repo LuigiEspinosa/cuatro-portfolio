@@ -135,7 +135,13 @@ dump_one() {
   # land before the last count is read.
   rm -f -- "${FIFOS}/in" "${FIFOS}/out"
   mkfifo -m 0600 -- "${FIFOS}/in" "${FIFOS}/out" || return 1
-  timeout "${STEP_TIMEOUT}" docker exec -i "${CONTAINER}" psql -X -q -U postgres -d "${db}" -v ON_ERROR_STOP=1 -At -F $'\t' \
+  # A superuser session in a consumer's database resolves every name through pg_catalog (pg_temp last, so it
+  # is never searched first) and reads no view or foreign table outside the system's own relations (those
+  # initdb creates): PGOPTIONS sets both at connection, ahead of any setting the database or a role carries,
+  # as pg_dump sets the second for its own session.
+  timeout "${STEP_TIMEOUT}" docker exec -i \
+    -e 'PGOPTIONS=-c search_path=pg_catalog,pg_temp -c restrict_nonsystem_relation_kind=view,foreign-table' "${CONTAINER}" \
+    psql -X -q -U postgres -d "${db}" -v ON_ERROR_STOP=1 -At -F $'\t' \
     < "${FIFOS}/in" > "${FIFOS}/out" &
   pid=$!
   exec {wfd}> "${FIFOS}/in" {rfd}< "${FIFOS}/out"

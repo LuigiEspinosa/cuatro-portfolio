@@ -75,7 +75,7 @@ Two committed scripts, installed beside each other in `/home/deploy/` as `ops/to
 |---|---|---|---|
 | 1 | lock | `flock -n` on `.postgres-backup.lock` in the backup directory, so a hand run never overlaps the cron run | none; a held lock fails the run |
 | 2 | list | `pg_database`, every database that allows connections, not a template and not `postgres`. A name outside AD-3's shape is refused rather than written into a file name | `databases` |
-| 3 | dump | Per database: a `psql` session opens `REPEATABLE READ, READ ONLY` and exports its snapshot; `pg_dump -Fc --snapshot` takes that snapshot; the same session then counts every table in every non-system schema; `pg_restore --list` reads the archive back; `sha256sum` | `dumps`, `tables`, `rows`, `bytes` |
+| 3 | dump | Per database: a `psql` session, its search path pinned to `pg_catalog` and non-system views and foreign tables refused at connection, opens `REPEATABLE READ, READ ONLY` and exports its snapshot; `pg_dump -Fc --snapshot` takes that snapshot; the same session then counts every table in every non-system schema; `pg_restore --list` reads the archive back; `sha256sum` | `dumps`, `tables`, `rows`, `bytes` |
 | 4 | config | `/etc/cuatro/postgres-backup.env`: absent, unreadable, or missing `RESTIC_REPOSITORY` or `RESTIC_PASSWORD` | `offsite` |
 | 5 | repository | `restic cat config`: exit 10 is a repository that does not exist, anything else non-zero one that cannot be reached | `offsite` |
 | 6 | backup | `restic backup --json --host estate-postgres --tag estate-postgres` of this night's files, and only those | `offsite=ok-<snapshot>` |
@@ -84,6 +84,12 @@ Two committed scripts, installed beside each other in `/home/deploy/` as `ops/to
 | 9 | roundtrip | `restic restore <this snapshot>` into a scratch directory; every `.sha256` and `.counts` must equal the local one | `roundtrip` |
 | 10 | restore | `postgres-restore-verify.sh` on the dumps that came back from the repository | `restore` |
 | 11 | prune | `find -maxdepth 1 -type f -name 'pg-*' -mtime +14 -delete` | `prune` |
+
+**Amended 2026-12-21 (re-entry step 3c):** stage 3's counting session and the restore proof's count each
+set two options at connection: a search path of `pg_catalog`, then the session's own `pg_temp`, last so it
+is never searched first, and `restrict_nonsystem_relation_kind=view,foreign-table`, which refuses a view or
+foreign table outside the system's own relations (those initdb creates), as `pg_dump` sets it for its own
+session. § Installing the scripts again puts the change on the box.
 
 **Why the counts are read inside the dump's snapshot.** `ops/tracker-backup.sh` reads its counts right
 after the dump, which is correct for a run whose writers the runbook stopped. This job runs nightly
@@ -100,9 +106,10 @@ and removed on every exit path, as is the `mktemp -d` directory holding the coun
 **The restore proof.** `postgres-restore-verify.sh` checks every dump's checksum first, starts one
 throwaway Postgres on the instance's own image (so the restore runs on the major that wrote the dump)
 with `--network none`, restores each dump into a database of its name with `--no-owner --no-acl
---exit-on-error`, and requires the restored tables to be exactly the counted ones with every count
-equal. The first difference is named with its database and table. The container is removed with its
-volume on every path, a signal included, because it holds the estate's data.
+--exit-on-error`, and requires the restored tables, read by a session set up at connection as stage 3's
+counting session is, to be exactly the counted ones with every count equal. The first difference is
+named with its database and table. The container is removed with its volume on every path, a signal
+included, because it holds the estate's data.
 
 ### The exits
 
@@ -436,7 +443,9 @@ action 1) and `ops/postgres.md` § The placement has run, so `postgres-estate-po
    ```
    It must print `installed`. Cron runs these installed copies, never the checkout's, so a change to either
    script, the restore check's image included, reaches the box only by this step again (`ops/postgres.md`
-   § Minor releases, step 6, installs them again for each new image).
+   § Minor releases, step 6, installs them again for each new image). **Amended 2026-12-21 (re-entry step
+   3c):** outside a minor release, a changed script is installed by § Installing the scripts again, which
+   keeps the restore check on the image the instance runs.
 4. **Initialize the repository**, once:
    ```
    docker run --rm --user "$(id -u):$(id -g)" --env-file /etc/cuatro/postgres-backup.env restic/restic:0.19.1 --no-cache init
@@ -465,6 +474,35 @@ action 1) and `ops/postgres.md` § The placement has run, so `postgres-estate-po
 **What to record here**, under a dated "First run" heading: the three summary lines, `snapshots`,
 `crontab -l`, the `uptime` readings, and the outcome of step 7; then date Pending Operator actions 2 to
 5. **If a step fails**, record its line and stderr, leave the cron line uninstalled, and file a DW entry.
+
+## Installing the scripts again
+
+**Written 2026-12-21 (re-entry step 3c).** Cron runs the copies in `/home/deploy/`, never the checkout's,
+so a change to either script reaches the box only when it is installed. Once `main` carries the change
+and its Deploy has run, so the box's checkout holds it, this block installs both, with the restore
+check's image set to the image the instance runs: the check then restores on the running release, and
+`ops/postgres.md` § Minor releases step 1's check of the installed copy still holds. A later minor
+release saves these copies in its step 1, installs the checkout's in its step 6, and puts the saved ones
+back if it rolls back, so the installed scripts keep the change either way. As `deploy`, from a file,
+outside 03:00Z to 04:00Z:
+
+```bash
+set -euo pipefail
+cd /home/deploy/cuatro-portfolio
+git rev-parse HEAD
+RUNNING="$(docker inspect -f '{{.Config.Image}}' postgres-estate-postgres-1)"; echo "$RUNNING"
+install -m 0700 ops/postgres-backup.sh /home/deploy/
+sed "s|^IMAGE=.*|IMAGE='$RUNNING'|" ops/postgres-restore-verify.sh > /home/deploy/postgres-restore-verify.sh.new
+chmod 0700 /home/deploy/postgres-restore-verify.sh.new
+mv /home/deploy/postgres-restore-verify.sh.new /home/deploy/postgres-restore-verify.sh
+cmp ops/postgres-backup.sh /home/deploy/postgres-backup.sh
+sed "s|^IMAGE=.*|IMAGE='$RUNNING'|" ops/postgres-restore-verify.sh | cmp - /home/deploy/postgres-restore-verify.sh
+grep -cxF "IMAGE='$RUNNING'" /home/deploy/postgres-restore-verify.sh
+```
+
+The checkout's sha, which must be the `main` that carries the change; the running image's reference;
+nothing from either `cmp`; `1`. The `mv` replaces the restore check in one step, so a run that starts
+meanwhile reads one whole copy or the other.
 
 ## First run, 2026-09-30
 
@@ -530,7 +568,11 @@ A lost or corrupted consumer database, from the newest good night:
 4. **Restore into an emptied database as the consumer's role**, by the three statements of
    `ops/postgres/init/10-consumers.sh` after a `dropdb`, then `ops/postgres.md` § Moving a consumer,
    step 3's `pg_restore --no-owner --no-acl --exit-on-error` as the role.
-5. **Start the writers**, check the hostname, and `rm -rf /home/deploy/pg-restore`.
+5. **Start the writers**, check the hostname, and `rm -rf /home/deploy/pg-restore`. **Amended 2026-12-21
+   (re-entry step 3d):** before Umami's server starts, `.env.production` holds the same
+   `UMAMI_TWO_FACTOR_ENCRYPTION_KEY` the restored `umami`'s accounts enrolled under, brought back from the password
+   manager if it is missing and never generated anew (`ops/routing-inventory.md` § Live credentials); the key's
+   count line in `ops/postgres.md` § Later rollouts, step 2, prints `1`.
 
 ## Named limits
 
@@ -556,6 +598,7 @@ A lost or corrupted consumer database, from the newest good night:
 | 3 | **§ Install and first run, steps 1 and 2**: the bucket, the token, the password filed, the env file | Console and editor. The env file went by `scp` and `sudo install`, not an editor (§ First run, 2026-09-30). No time recorded, so the date alone | 2026-09-30 |
 | 4 | **Steps 3 to 6**: install, `restic init`, three runs, the cron line | After `ops/postgres.md` § The placement. The last run's summary reads 22:18:16Z; the cron line's install time was not recorded, so the date alone | 2026-09-30 |
 | 5 | **Step 7, and the record**: the password proved off the box, the "First run" heading written | § First run, 2026-09-30. No time recorded for step 7, so the date alone | 2026-09-30 |
+| 6 | **§ Installing the scripts again**, once `main` carries re-entry step 3c's change to both scripts and its Deploy has run | Re-entry step 3e runs it before its Postgres retry | |
 
 **Maintaining this file.** When an action is performed, replace its cell with the ISO 8601 UTC date and
 leave the row in place.
